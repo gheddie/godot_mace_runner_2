@@ -55,6 +55,8 @@ var boostUp: bool = false
 @onready var shipCamera: Camera3D = $WeaponHolder/Camera3D
 @onready var zoomedCamera: Camera3D = $ZoomedCamera
 
+@onready var crossHair: CrossHairDefault = $CenterContainerDefault/CrossHairDefault
+
 var zoomFactor: int = 0
 
 func _ready() -> void:
@@ -67,12 +69,14 @@ func _process(_delta: float) -> void:
 	chooseActiveCamera()
 	
 func zoomCamera() -> void:
+	"""
 	if Input.is_action_pressed("look_around"):
 		zoomedCenterContainer.visible = true
 		defaultCenterContainer.visible = false
 	else:
 		zoomedCenterContainer.visible = false
 		defaultCenterContainer.visible = true
+		"""
 	zoomedCamera.global_position = calculateZoomedCameraPosition()
 	zoomedCamera.global_rotation = shipCamera.global_rotation		
 		
@@ -172,13 +176,15 @@ func _input(event: InputEvent) -> void:
 func handleTargetZoom(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			# print("wheel up")
 			if zoomFactor < CAMERA_MAX_ZOOM_FACTOR:
 				zoomFactor += 1
+				crossHair.zoomFactor = zoomFactor
+				crossHair.queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			# print("wheel down")
 			if (zoomFactor > 0):
-				zoomFactor -= 1
+				zoomFactor -= 1	
+				crossHair.zoomFactor = zoomFactor
+				crossHair.queue_redraw()
 
 func handle_rotation(motion: Vector2) -> void:
 	if !Input.is_action_pressed("look_around"):
