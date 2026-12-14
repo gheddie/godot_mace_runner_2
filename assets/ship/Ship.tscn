@@ -59,20 +59,23 @@ spot_range = 45.0
 spot_attenuation = 0.6
 
 [node name="WeaponHolder" parent="." instance=ExtResource("6_awu8b")]
-transform = Transform3D(-1.7484549e-09, 0, -0.059999995, 0, 0.07199999, 0, 0.039999984, 0, -2.6226827e-09, 0.05, 0.20000015, 0)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0.05, 0.2, 0)
+
+[node name="enemy_mech_weaponholder" parent="WeaponHolder" index="0"]
+transform = Transform3D(0.06, 0, 0, 0, 0.072, 0, 0, 0, 0.04, 0, 0, 0)
 
 [node name="Weapon1" parent="WeaponHolder" instance=ExtResource("4_35tq0")]
-transform = Transform3D(-5.4639248e-08, 0, -1.2500002, 0, 0.6944444, 0, 0.8333333, 0, -3.642616e-08, -3.1250017, 0.34722018, 0.83333343)
+transform = Transform3D(-2.1855694e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855694e-09, -0.1875, 0.025, 0.0333)
 collision_layer = 0
 collision_mask = 0
 
 [node name="Weapon2" parent="WeaponHolder" instance=ExtResource("4_35tq0")]
-transform = Transform3D(1.6391773e-07, 0, -1.2500002, 0, 0.6944444, 0, 0.8333333, 0, 1.09278474e-07, 3.1249993, 0.34722018, 0.8333332)
+transform = Transform3D(-2.1855694e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855694e-09, 0.1875, 0.025, 0.0333)
 collision_layer = 0
 collision_mask = 0
 
 [node name="Camera3D" type="Camera3D" parent="WeaponHolder"]
-transform = Transform3D(-25.000004, 2.8283358e-07, -2.1483338e-06, -1.571297e-07, 13.415637, 3.5947092, 1.4322225e-06, 4.313651, -16.098763, -1.0381456e-06, 5.208331, -15.833333)
+transform = Transform3D(-1, 0, -8.742278e-08, -2.262668e-08, 0.9659258, 0.25881904, 8.444392e-08, 0.25881904, -0.9659258, 0, 0.375, -0.633)
 current = true
 
 [node name="Thrusters" type="Node3D" parent="."]
@@ -113,6 +116,7 @@ transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-0
 [node name="FloorRayCast" type="RayCast3D" parent="."]
 transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
 
+[editable path="WeaponHolder"]
 [editable path="WeaponHolder/Weapon1"]
 [editable path="WeaponHolder/Weapon1/weapon"]
 [editable path="WeaponHolder/Weapon2"]

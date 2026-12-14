@@ -11,6 +11,8 @@ const CAMERA_SWINGBACK_FACTOR = 250.0
 const MAX_ASCENT = 1000.0
 const THRUST_UP_FORCE = 25.0
 
+enum WeaponSlot { PRIMARY, ROCKET }
+
 @export_group("Schild & Hülle")
 @export var maxHealth: float = 100.0
 @export var maxShield: float = 100.0
@@ -28,6 +30,7 @@ var currentHealth: float
 var currentShield: float
 var timeSinceLastHit: float = 0.0
 var isDestroyed: bool = false
+var activeWeapon: WeaponSlot = WeaponSlot.PRIMARY
 
 var speed := 1.0
 var body_rotation: float
@@ -74,6 +77,11 @@ var healthBar: ProgressBar
 var hitFlashRect: ColorRect
 var gameOverLabel: Label
 
+var primaryWeaponBox: PanelContainer
+var rocketWeaponBox: PanelContainer
+var activeSlotStyle: StyleBoxFlat
+var inactiveSlotStyle: StyleBoxFlat
+
 func _ready() -> void:
 	gravity_scale = 1.5
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -83,6 +91,7 @@ func _ready() -> void:
 	currentHealth = maxHealth
 	currentShield = maxShield
 	setupHud()
+	updateWeaponHud()
 
 func setupHud() -> void:
 	hudLayer = CanvasLayer.new()
@@ -129,6 +138,8 @@ func setupHud() -> void:
 	healthBar = createStyledBar(Color(1.0, 0.45, 0.0), maxHealth)
 	vbox.add_child(healthBar)
 	
+	setupWeaponHud()
+	
 	gameOverLabel = Label.new()
 	gameOverLabel.text = "SCHIFF ZERSTÖRT\nNeustart..."
 	gameOverLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -140,6 +151,113 @@ func setupHud() -> void:
 	gameOverLabel.add_theme_color_override("font_color", Color(1.0, 0.25, 0.1))
 	gameOverLabel.visible = false
 	hudLayer.add_child(gameOverLabel)
+
+func setupWeaponHud() -> void:
+	activeSlotStyle = StyleBoxFlat.new()
+	activeSlotStyle.bg_color = Color(1.0, 0.45, 0.0, 0.35)
+	activeSlotStyle.border_color = Color(1.0, 0.55, 0.1, 0.95)
+	activeSlotStyle.set_border_width_all(2)
+	activeSlotStyle.set_corner_radius_all(6)
+	activeSlotStyle.set_content_margin_all(10)
+	
+	inactiveSlotStyle = StyleBoxFlat.new()
+	inactiveSlotStyle.bg_color = Color(0.05, 0.05, 0.08, 0.7)
+	inactiveSlotStyle.border_color = Color(0.35, 0.35, 0.42, 0.5)
+	inactiveSlotStyle.set_border_width_all(1)
+	inactiveSlotStyle.set_corner_radius_all(6)
+	inactiveSlotStyle.set_content_margin_all(10)
+	
+	var weaponContainer := HBoxContainer.new()
+	weaponContainer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	weaponContainer.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	weaponContainer.offset_top = 24
+	weaponContainer.offset_right = -24
+	weaponContainer.add_theme_constant_override("separation", 10)
+	hudLayer.add_child(weaponContainer)
+	
+	primaryWeaponBox = createWeaponSlotBox("LASER", createPrimaryWeaponIcon())
+	weaponContainer.add_child(primaryWeaponBox)
+	
+	rocketWeaponBox = createWeaponSlotBox("RAKETE", createRocketWeaponIcon())
+	weaponContainer.add_child(rocketWeaponBox)
+
+func createWeaponSlotBox(titleText: String, iconTexture: Texture2D) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(76, 76)
+	box.add_theme_stylebox_override("panel", inactiveSlotStyle)
+	
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 4)
+	box.add_child(vbox)
+	
+	var iconRect := TextureRect.new()
+	iconRect.texture = iconTexture
+	iconRect.custom_minimum_size = Vector2(36, 36)
+	iconRect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	iconRect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbox.add_child(iconRect)
+	
+	var label := Label.new()
+	label.text = titleText
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.98))
+	vbox.add_child(label)
+	
+	return box
+
+func createPrimaryWeaponIcon() -> ImageTexture:
+	var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(1.0, 0.85, 0.3, 1.0)
+	for y in range(6, 30):
+		for x in range(10, 14):
+			img.set_pixel(x, y, col)
+		for x in range(22, 26):
+			img.set_pixel(x, y, col)
+	for y in range(4, 8):
+		for x in range(9, 15):
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+		for x in range(21, 27):
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+	return ImageTexture.create_from_image(img)
+
+func createRocketWeaponIcon() -> ImageTexture:
+	var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var bodyCol := Color(1.0, 0.5, 0.15, 1.0)
+	var tipCol := Color(1.0, 0.85, 0.3, 1.0)
+	for y in range(4, 12):
+		var halfWidth: int = int((y - 3) * 0.65)
+		for x in range(18 - halfWidth, 18 + halfWidth + 1):
+			img.set_pixel(x, y, tipCol)
+	for y in range(12, 27):
+		for x in range(14, 23):
+			img.set_pixel(x, y, bodyCol)
+	for y in range(22, 30):
+		var finSpan: int = int((y - 21) * 0.7)
+		for x in range(14 - finSpan, 14):
+			img.set_pixel(x, y, tipCol)
+		for x in range(23, 23 + finSpan):
+			img.set_pixel(x, y, tipCol)
+	return ImageTexture.create_from_image(img)
+
+func updateWeaponHud() -> void:
+	if primaryWeaponBox == null or rocketWeaponBox == null:
+		return
+	if activeWeapon == WeaponSlot.PRIMARY:
+		primaryWeaponBox.add_theme_stylebox_override("panel", activeSlotStyle)
+		rocketWeaponBox.add_theme_stylebox_override("panel", inactiveSlotStyle)
+	else:
+		primaryWeaponBox.add_theme_stylebox_override("panel", inactiveSlotStyle)
+		rocketWeaponBox.add_theme_stylebox_override("panel", activeSlotStyle)
+	if crossHair:
+		crossHair.set_mode(activeWeapon)
+
+func switchWeapon() -> void:
+	activeWeapon = WeaponSlot.ROCKET if activeWeapon == WeaponSlot.PRIMARY else WeaponSlot.PRIMARY
+	updateWeaponHud()
 
 func createStyledBar(fillColor: Color, maxVal: float) -> ProgressBar:
 	var bar := ProgressBar.new()
@@ -309,7 +427,6 @@ func _physics_process(_delta: float) -> void:
 	mouse_motion = Vector2.ZERO
 
 func updateSurfaceAlignment(_delta: float) -> void:
-	# Raycast strikt vertikal nach unten halten, um Rückkopplungen beim Kippen zu verhindern
 	floorRayCast.global_basis = Basis.IDENTITY
 	floorRayCast.force_raycast_update()
 	
@@ -325,7 +442,6 @@ func updateSurfaceAlignment(_delta: float) -> void:
 	
 	currentSurfaceNormal = currentSurfaceNormal.slerp(targetNormal, clampf(surfaceAlignSpeed * _delta, 0.0, 1.0)).normalized()
 	
-	# Exakte Yaw-Basis wie im Original (lokal -X = Vorwärts, +Y = Oben, -Z = Rechts)
 	var yawBasis := Basis(Vector3.UP, body_rotation)
 	var yawForward: Vector3 = -yawBasis.x
 	var yawRight: Vector3 = -yawBasis.z
@@ -335,12 +451,16 @@ func updateSurfaceAlignment(_delta: float) -> void:
 		alignedRight = yawRight
 	var alignedForward: Vector3 = currentSurfaceNormal.cross(alignedRight).normalized()
 	
-	# Basis zusammensetzen: X = -alignedForward (Hinten), Y = currentSurfaceNormal (Oben), Z = -alignedRight (Links)
 	global_transform.basis = Basis(-alignedForward, currentSurfaceNormal, -alignedRight).orthonormalized()
 
 func shoot() -> void:
-	weapon1.shoot()
-	weapon2.shoot()
+	if activeWeapon == WeaponSlot.PRIMARY:
+		weapon1.shoot()
+		weapon2.shoot()
+		if crossHair:
+			crossHair.trigger_fire()
+	else:
+		pass
 	
 func thrust_upwards() -> void:
 	if global_position.y <= MAX_ASCENT:
@@ -351,9 +471,14 @@ func thrust_upwards() -> void:
 			boostUp = false
 
 func _input(event: InputEvent) -> void:
+	if isDestroyed:
+		return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			mouse_motion = -event.relative * 0.001
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			switchWeapon()
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
