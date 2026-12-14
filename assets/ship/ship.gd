@@ -375,14 +375,14 @@ func handleLookAround(_delta: float) -> void:
 		swingRight = false
 		var nextRotX: float = weaponHolder.rotation_degrees.x - mouse_motion.y * _delta * 1000.0 * CAMERA_SWING_FACTOR
 		weaponHolder.rotation_degrees.x = clampf(nextRotX, -MAX_CAMERA_SWING_UP_DEGREES, MAX_CAMERA_SWING_DOWN_DEGREES)
-		weaponHolder.rotation_degrees.y += mouse_motion.x * _delta * 1000.0 * CAMERA_SWING_FACTOR
+		weaponHolder.rotation_degrees.y = wrapf(weaponHolder.rotation_degrees.y + mouse_motion.x * _delta * 1000.0 * CAMERA_SWING_FACTOR, -270.0, 90.0)
 	else:
 		swingBackCamera(_delta)
 		
 func swingBackCamera(_delta: float) -> void:
 	var step: float = CAMERA_SWINGBACK_FACTOR * _delta
 	weaponHolder.rotation_degrees.x = move_toward(weaponHolder.rotation_degrees.x, 0.0, step)
-	weaponHolder.rotation_degrees.y = move_toward(weaponHolder.rotation_degrees.y, 270.0, step)
+	weaponHolder.rotation_degrees.y = move_toward(weaponHolder.rotation_degrees.y, -90.0, step)
 	weaponHolder.rotation_degrees.z = move_toward(weaponHolder.rotation_degrees.z, 0.0, step)
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

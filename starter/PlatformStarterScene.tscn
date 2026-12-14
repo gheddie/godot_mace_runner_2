@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3 uid="uid://bvsh7owfcch83"]
+[gd_scene format=3 uid="uid://bvsh7owfcch83"]
 
 [ext_resource type="Script" uid="uid://d211yhojuaeo8" path="res://starter/PlatformStarterScene.gd" id="1_8fwfi"]
 [ext_resource type="PackedScene" uid="uid://bu20fn85guvwl" path="res://assets/ship/Ship.tscn" id="1_iqi3f"]
@@ -19,17 +19,17 @@ volumetric_fog_albedo = Color(0.8, 0.5, 0.3, 1)
 volumetric_fog_emission = Color(0.02, 0.01, 0, 1)
 volumetric_fog_length = 45.0
 
-[node name="ScriptingTestScene" type="Node3D"]
+[node name="ScriptingTestScene" type="Node3D" unique_id=1373451168]
 script = ExtResource("1_8fwfi")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=536475252]
 environment = SubResource("Environment_xvi2d")
 
-[node name="Ship" parent="." instance=ExtResource("1_iqi3f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.3, 0)
+[node name="Ship" parent="." unique_id=1391322910 instance=ExtResource("1_iqi3f")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2, 1.3, 0)
 
-[node name="InitialTrail" parent="." instance=ExtResource("2_03b0n")]
+[node name="InitialTrail" parent="." unique_id=1851208524 instance=ExtResource("2_03b0n")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.3, 0)
 
-[node name="Starter" parent="." instance=ExtResource("3_rk81i")]
+[node name="Starter" parent="." unique_id=1065489044 instance=ExtResource("3_rk81i")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.3, 0)
