@@ -16,6 +16,8 @@ size = Vector3(8.150001, 4.9, 10.5)
 
 [node name="TankEnemy" instance=ExtResource("1_khlr4")]
 transform = Transform3D(5.9604645e-08, 0, 0.5, 0, 0.5, 0, -0.5, 0, 5.9604645e-08, 0, 0, 0)
+collision_layer = 8
+collision_mask = 11
 script = ExtResource("2_vpbcp")
 
 [node name="Body" parent="." index="0" instance=ExtResource("4_s71h3")]
@@ -38,6 +40,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09999991, 2.1, 2.6999998)
 shape = SubResource("CapsuleShape3D_nknaa")
 
 [node name="Area3D" type="Area3D" parent="." index="6"]
+collision_layer = 0
+collision_mask = 4
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12499943, 2.2, 2.8000002)

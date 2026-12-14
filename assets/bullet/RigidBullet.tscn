@@ -3,6 +3,8 @@
 [ext_resource type="PackedScene" uid="uid://cpn56ek053bop" path="res://assets/bullet/bullet.glb" id="1_525ps"]
 
 [node name="RigidBullet" type="RigidBody3D"]
+collision_layer = 4
+collision_mask = 9
 
 [node name="bullet" parent="." instance=ExtResource("1_525ps")]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0, 0, 0)

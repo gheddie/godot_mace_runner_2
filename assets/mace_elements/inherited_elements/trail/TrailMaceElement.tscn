@@ -49,6 +49,8 @@ transform = Transform3D(1, 0, 0, 0, 0.8660254, 0.5, 0, -0.5, 0.8660254, 4, 0.593
 shape = SubResource("BoxShape3D_3gqfe")
 
 [node name="Area" type="Area3D" parent="." index="6"]
+collision_layer = 0
+collision_mask = 2
 
 [node name="AreaShape" type="CollisionShape3D" parent="Area" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.0500001, 1.1920929e-07)

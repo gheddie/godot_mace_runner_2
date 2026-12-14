@@ -63,6 +63,14 @@ look_around={
 ]
 }
 
+[layer_names]
+
+3d_physics/layer_1="World"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="PlayerProjectiles"
+3d_physics/layer_4="Enemies"
+3d_physics/layer_5="EnemyProjectiles"
+
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
