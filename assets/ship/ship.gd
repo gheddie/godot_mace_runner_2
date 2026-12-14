@@ -59,6 +59,8 @@ var boostUp: bool = false
 
 var zoomFactor: int = 0
 
+@onready var floorRayCast: RayCast3D = $FloorRayCast
+
 func _ready() -> void:
 	gravity_scale = 1.5		
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -66,7 +68,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	fireBoosters()
 	zoomCamera()
-	chooseActiveCamera()
+	chooseActiveCamera()		
 	
 func zoomCamera() -> void:
 	"""
@@ -234,3 +236,14 @@ func swingBackCamera(_delta: float) -> void:
 		weaponHolder.rotation_degrees.z -= 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
 	if weaponHolder.rotation_degrees.z < 0:
 		weaponHolder.rotation_degrees.z += 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if floorRayCast.is_colliding():		
+		var normal: Vector3 = floorRayCast.get_collision_normal()
+		var dotNormal: float = normal.dot(Vector3.UP)
+		if dotNormal > 0.9:
+			# print(normal)
+			print(str("floor --> "), str(dotNormal))
+		else:
+			print(str("NO floor --> "), str(dotNormal))
+		# rotation = normal

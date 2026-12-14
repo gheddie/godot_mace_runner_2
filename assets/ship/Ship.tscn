@@ -100,6 +100,9 @@ transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-0
 
 [node name="ZoomedCamera" type="Camera3D" parent="."]
 
+[node name="FloorRayCast" type="RayCast3D" parent="."]
+transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
+
 [editable path="WeaponHolder/Weapon1"]
 [editable path="WeaponHolder/Weapon1/weapon"]
 [editable path="WeaponHolder/Weapon2"]
