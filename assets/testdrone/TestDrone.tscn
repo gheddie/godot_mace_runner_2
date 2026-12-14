@@ -1,6 +1,6 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene format=3 uid="uid://dpk7svttya35c"]
 
-[ext_resource type="Script" path="res://assets/testdrone/TestDrone.gd" id="1_drone_script"]
+[ext_resource type="Script" uid="uid://cid2sims2bllg" path="res://assets/testdrone/TestDrone.gd" id="1_drone_script"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_collider"]
 radius = 0.35
@@ -29,9 +29,6 @@ material = SubResource("StandardMaterial3D_eye")
 radius = 0.12
 height = 0.24
 
-[sub_resource type="ViewportTexture" id="ViewportTexture_hp"]
-viewport_path = NodePath("SubViewport")
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.08, 0.08, 0.08, 0.85)
 border_width_left = 2
@@ -51,42 +48,43 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[node name="TestDrone" type="CharacterBody3D"]
+[sub_resource type="ViewportTexture" id="ViewportTexture_hp"]
+viewport_path = NodePath("SubViewport")
+
+[node name="TestDrone" type="CharacterBody3D" unique_id=1495362456]
 collision_layer = 4
-collision_mask = 1
 script = ExtResource("1_drone_script")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1724108745]
 shape = SubResource("SphereShape3D_collider")
 
-[node name="HitBox" type="Area3D" parent="."]
+[node name="HitBox" type="Area3D" parent="." unique_id=1693258173]
 collision_layer = 0
 collision_mask = 255
 
-[node name="HitBoxShape" type="CollisionShape3D" parent="HitBox"]
+[node name="HitBoxShape" type="CollisionShape3D" parent="HitBox" unique_id=214533118]
 shape = SubResource("SphereShape3D_hitbox")
 
-[node name="BodyMesh" type="MeshInstance3D" parent="."]
+[node name="BodyMesh" type="MeshInstance3D" parent="." unique_id=1987018922]
 mesh = SubResource("SphereMesh_body")
 
-[node name="EyeMesh" type="MeshInstance3D" parent="."]
+[node name="EyeMesh" type="MeshInstance3D" parent="." unique_id=1175403940]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.24)
 mesh = SubResource("SphereMesh_eye")
 
-[node name="DroneLight" type="OmniLight3D" parent="."]
+[node name="DroneLight" type="OmniLight3D" parent="." unique_id=187999866]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.35)
 light_color = Color(1, 0.15, 0.1, 1)
 light_energy = 2.0
 light_volumetric_fog_energy = 1.2
 omni_range = 3.5
-shadow_enabled = false
 
-[node name="SubViewport" type="SubViewport" parent="."]
+[node name="SubViewport" type="SubViewport" parent="." unique_id=636685055]
 transparent_bg = true
 size = Vector2i(140, 20)
 render_target_update_mode = 4
 
-[node name="HealthBar" type="ProgressBar" parent="SubViewport"]
+[node name="HealthBar" type="ProgressBar" parent="SubViewport" unique_id=742352645]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -97,7 +95,7 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_fill")
 value = 100.0
 show_percentage = false
 
-[node name="HealthBarSprite" type="Sprite3D" parent="."]
+[node name="HealthBarSprite" type="Sprite3D" parent="." unique_id=750668007]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 pixel_size = 0.006
 billboard = 1
