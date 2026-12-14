@@ -17,10 +17,12 @@ const THRUST_UP_FORCE = 25.0
 @export var shieldRegenDelay: float = 3.0
 @export var shieldRegenRate: float = 15.0
 
-@export_group("Hover-Federung")
+@export_group("Hover & Boden-Ausrichtung")
 @export var hoverHeight: float = 0.35
 @export var hoverStiffness: float = 180.0
 @export var hoverDamping: float = 22.0
+@export var surfaceAlignSpeed: float = 8.0
+@export var maxSlopeAngleDegrees: float = 50.0
 
 var currentHealth: float
 var currentShield: float
@@ -29,6 +31,7 @@ var isDestroyed: bool = false
 
 var speed := 1.0
 var body_rotation: float
+var currentSurfaceNormal: Vector3 = Vector3.UP
 var mouse_motion := Vector2.ZERO
 
 var moveForward: bool = false
@@ -44,8 +47,6 @@ var boostUp: bool = false
 
 @onready var weapon1: Weapon = $WeaponHolder/Weapon1
 @onready var weapon2: Weapon = $WeaponHolder/Weapon2
-@onready var castLeft: RayCast3D = $RayCastLeft
-@onready var castRight: RayCast3D = $RayCastRight
 @onready var weaponHolder: Node3D = $WeaponHolder
 
 @onready var boostFwRight: VfxBoost = $Thrusters/BoostFwRight
@@ -77,6 +78,7 @@ func _ready() -> void:
 	gravity_scale = 1.5
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	shipCamera.current = true
+	body_rotation = rotation.y
 	
 	currentHealth = maxHealth
 	currentShield = maxShield
@@ -270,7 +272,8 @@ func _physics_process(_delta: float) -> void:
 	if isDestroyed:
 		return
 	handle_rotation(mouse_motion)
-	handleLookAround(mouse_motion, _delta)
+	updateSurfaceAlignment(_delta)
+	handleLookAround(_delta)
 	
 	var velocity := Vector3.ZERO
 	
@@ -298,13 +301,42 @@ func _physics_process(_delta: float) -> void:
 	else:
 		turnLeft = false
 		
-	rotation.y = body_rotation
-	apply_impulse(velocity.rotated(Vector3.UP, rotation.y), Vector3.ZERO)
+	apply_impulse(global_transform.basis * velocity, Vector3.ZERO)
 	thrust_upwards()
 	if Input.is_action_pressed("shoot"):
 		shoot()
 		
 	mouse_motion = Vector2.ZERO
+
+func updateSurfaceAlignment(_delta: float) -> void:
+	# Raycast strikt vertikal nach unten halten, um Rückkopplungen beim Kippen zu verhindern
+	floorRayCast.global_basis = Basis.IDENTITY
+	floorRayCast.force_raycast_update()
+	
+	var targetNormal: Vector3 = Vector3.UP
+	if floorRayCast.is_colliding():
+		var hitPoint: Vector3 = floorRayCast.get_collision_point()
+		var distanceToFloor: float = global_position.y - hitPoint.y
+		if distanceToFloor <= hoverHeight * 2.5:
+			var hitNormal: Vector3 = floorRayCast.get_collision_normal().normalized()
+			var slopeAngle: float = rad_to_deg(hitNormal.angle_to(Vector3.UP))
+			if slopeAngle <= maxSlopeAngleDegrees:
+				targetNormal = hitNormal
+	
+	currentSurfaceNormal = currentSurfaceNormal.slerp(targetNormal, clampf(surfaceAlignSpeed * _delta, 0.0, 1.0)).normalized()
+	
+	# Exakte Yaw-Basis wie im Original (lokal -X = Vorwärts, +Y = Oben, -Z = Rechts)
+	var yawBasis := Basis(Vector3.UP, body_rotation)
+	var yawForward: Vector3 = -yawBasis.x
+	var yawRight: Vector3 = -yawBasis.z
+	
+	var alignedRight: Vector3 = yawForward.cross(currentSurfaceNormal).normalized()
+	if alignedRight.length_squared() < 0.0001:
+		alignedRight = yawRight
+	var alignedForward: Vector3 = currentSurfaceNormal.cross(alignedRight).normalized()
+	
+	# Basis zusammensetzen: X = -alignedForward (Hinten), Y = currentSurfaceNormal (Oben), Z = -alignedRight (Links)
+	global_transform.basis = Basis(-alignedForward, currentSurfaceNormal, -alignedRight).orthonormalized()
 
 func shoot() -> void:
 	weapon1.shoot()
@@ -337,7 +369,7 @@ func handle_rotation(motion: Vector2) -> void:
 			else:
 				swingRight = true
 
-func handleLookAround(motion: Vector2, _delta: float) -> void:
+func handleLookAround(_delta: float) -> void:
 	if Input.is_action_pressed("look_around"):
 		swingLeft = false
 		swingRight = false
@@ -348,20 +380,10 @@ func handleLookAround(motion: Vector2, _delta: float) -> void:
 		swingBackCamera(_delta)
 		
 func swingBackCamera(_delta: float) -> void:
-	if weaponHolder.rotation_degrees.x > 0:
-		weaponHolder.rotation_degrees.x -= 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
-	if weaponHolder.rotation_degrees.x < 0:
-		weaponHolder.rotation_degrees.x += 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
-		
-	if weaponHolder.rotation_degrees.y > 270:
-		weaponHolder.rotation_degrees.y -= 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
-	if weaponHolder.rotation_degrees.y < 270:
-		weaponHolder.rotation_degrees.y += 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
-		
-	if weaponHolder.rotation_degrees.z > 0:
-		weaponHolder.rotation_degrees.z -= 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
-	if weaponHolder.rotation_degrees.z < 0:
-		weaponHolder.rotation_degrees.z += 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
+	var step: float = CAMERA_SWINGBACK_FACTOR * _delta
+	weaponHolder.rotation_degrees.x = move_toward(weaponHolder.rotation_degrees.x, 0.0, step)
+	weaponHolder.rotation_degrees.y = move_toward(weaponHolder.rotation_degrees.y, 270.0, step)
+	weaponHolder.rotation_degrees.z = move_toward(weaponHolder.rotation_degrees.z, 0.0, step)
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if isDestroyed or not floorRayCast.is_colliding():
