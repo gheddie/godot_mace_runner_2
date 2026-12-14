@@ -15,9 +15,16 @@ extends CharacterBody3D
 @export var bobbingFrequency: float = 2.1
 @export var dodgeImpulse: float = 4.5
 
-@export_group("Kampf")
+@export_group("Kampf & Waffen")
 @export var maxHealth: float = 100.0
 @export var hitDamage: float = 25.0
+@export var fireInterval: float = 1.6
+@export var attackRange: float = 14.0
+@export var droneBulletScene: PackedScene = preload("res://assets/testdrone/DroneBullet.tscn")
+
+@export_group("Ziel-Laser")
+@export var laserColor: Color = Color(0.1, 1.0, 0.2, 0.85)
+@export var laserThickness: float = 0.018
 
 var currentHealth: float
 var targetShip: Node3D = null
@@ -27,6 +34,12 @@ var strafeDirection: float = 1.0
 var dodgeVelocity: Vector3 = Vector3.ZERO
 var nextDirectionChangeTime: float = 0.0
 var isExploding: bool = false
+var fireTimer: float = 0.0
+var muzzle: Marker3D = null
+
+var laserPivot: Node3D = null
+var laserMesh: MeshInstance3D = null
+var laserDot: MeshInstance3D = null
 
 @onready var healthBar: ProgressBar = $SubViewport/HealthBar
 @onready var hitBox: Area3D = $HitBox
@@ -37,20 +50,113 @@ func _ready() -> void:
 	healthBar.value = currentHealth
 	targetShip = get_tree().get_current_scene().find_child("Ship", true, false)
 	
-	# Zufällige Startphase und Richtung, damit mehrere Drohnen nicht synchron fliegen
+	muzzle = get_node_or_null("Muzzle") as Marker3D
+	if muzzle == null:
+		muzzle = Marker3D.new()
+		muzzle.name = "Muzzle"
+		muzzle.position = Vector3(0.0, 0.0, -0.45)
+		add_child(muzzle)
+	
+	setupAimLaser()
+	
 	phaseOffset = randf() * TAU
 	strafeDirection = -1.0 if randf() < 0.5 else 1.0
 	nextDirectionChangeTime = randf_range(1.5, 3.5)
+	fireTimer = randf_range(0.6, fireInterval)
 	
 	hitBox.body_entered.connect(_on_hit_box_body_entered)
 
+func setupAimLaser() -> void:
+	laserPivot = Node3D.new()
+	laserPivot.name = "AimLaserPivot"
+	laserPivot.visible = false
+	muzzle.add_child(laserPivot)
+	
+	var laserMat := StandardMaterial3D.new()
+	laserMat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	laserMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	laserMat.albedo_color = laserColor
+	laserMat.emission_enabled = true
+	laserMat.emission = Color(laserColor.r, laserColor.g, laserColor.b)
+	laserMat.emission_energy_multiplier = 4.5
+	
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = laserThickness * 0.5
+	cylinder.bottom_radius = laserThickness * 0.5
+	cylinder.height = 1.0
+	cylinder.radial_segments = 8
+	cylinder.material = laserMat
+	
+	laserMesh = MeshInstance3D.new()
+	laserMesh.mesh = cylinder
+	# Zylinder entlang der -Z-Achse ausrichten und um 0.5m nach vorne verschieben (damit 0 am Muzzle liegt)
+	laserMesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	laserMesh.position = Vector3(0.0, 0.0, -0.5)
+	laserPivot.add_child(laserMesh)
+	
+	# Kleiner grüner Zielpunkt direkt auf der Schiffs-Oberfläche
+	var dotSphere := SphereMesh.new()
+	dotSphere.radius = laserThickness * 2.2
+	dotSphere.height = laserThickness * 4.4
+	dotSphere.material = laserMat
+	
+	laserDot = MeshInstance3D.new()
+	laserDot.mesh = dotSphere
+	laserDot.visible = false
+	get_tree().get_current_scene().call_deferred("add_child", laserDot)
+
+func updateAimLaser(distanceToShip: float) -> void:
+	if laserPivot == null or isExploding or not is_instance_valid(targetShip):
+		if laserPivot:
+			laserPivot.visible = false
+		if is_instance_valid(laserDot):
+			laserDot.visible = false
+		return
+	
+	if distanceToShip > attackRange:
+		laserPivot.visible = false
+		if is_instance_valid(laserDot):
+			laserDot.visible = false
+		return
+	
+	var startPos: Vector3 = muzzle.global_position
+	var targetPos: Vector3 = targetShip.global_position
+	
+	# Raycast prüfen, ob eine Wand oder das Schiff den Strahl vorher blockiert
+	var spaceState := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(startPos, targetPos)
+	query.exclude = [self.get_rid(), hitBox.get_rid()]
+	query.collision_mask = 3 # Schicht 1 (Wände) + Schicht 2 (Schiff)
+	
+	var result := spaceState.intersect_ray(query)
+	var endPos: Vector3 = targetPos
+	var hitSomething := false
+	
+	if result:
+		endPos = result["position"]
+		hitSomething = true
+	
+	var beamLength: float = startPos.distance_to(endPos)
+	if beamLength < 0.05:
+		laserPivot.visible = false
+		if is_instance_valid(laserDot):
+			laserDot.visible = false
+		return
+	
+	laserPivot.visible = true
+	laserPivot.look_at(endPos, Vector3.UP)
+	laserPivot.scale = Vector3(1.0, 1.0, beamLength)
+	
+	if is_instance_valid(laserDot):
+		laserDot.visible = hitSomething
+		laserDot.global_position = endPos
+
 func _physics_process(delta: float) -> void:
-	if isExploding or targetShip == null:
+	if isExploding or not is_instance_valid(targetShip):
 		return
 		
 	flightTime += delta
 	
-	# Gelegentlicher zufälliger Richtungswechsel für unberechenbares Flugverhalten
 	if flightTime >= nextDirectionChangeTime:
 		strafeDirection *= -1.0
 		nextDirectionChangeTime = flightTime + randf_range(1.5, 3.5)
@@ -65,41 +171,54 @@ func _physics_process(delta: float) -> void:
 		
 	var forwardDir: Vector3 = toShip / distance
 	
-	# Sanft zum Schiff ausrichten
 	var targetBasis := Basis.looking_at(forwardDir, Vector3.UP)
 	global_transform.basis = global_transform.basis.slerp(targetBasis, turnSpeed * delta)
 	
-	# Lokale Rechts- und Hoch-Achse relativ zur Blickrichtung zum Schiff berechnen
 	var rightDir: Vector3 = forwardDir.cross(Vector3.UP).normalized()
 	if rightDir.length() < 0.001:
 		rightDir = Vector3.RIGHT
 	var upDir: Vector3 = rightDir.cross(forwardDir).normalized()
 	
-	# 1. Vorwärts- / Rückwärts-Bewegung (Abstand halten oder zurückweichen)
 	var forwardVelocity := Vector3.ZERO
 	if distance > preferredDistance + 0.3:
 		forwardVelocity = forwardDir * moveSpeed
 	elif distance < retreatDistance:
-		# Schiff kommt zu nahe -> zurückweichen
 		forwardVelocity = -forwardDir * retreatSpeed
 	
-	# 2. Seitwärts-Bewegung (Rechts / Links)
 	var strafeWave: float = sin(flightTime * strafeFrequency + phaseOffset) * strafeDirection
 	var lateralVelocity: Vector3 = rightDir * (strafeWave * strafeSpeed)
 	
-	# 3. Flughöhen-Änderung (Hoch / Runter mit abweichender Frequenz für organische Kurven)
 	var verticalWave: float = cos(flightTime * bobbingFrequency + phaseOffset * 1.3)
 	var verticalVelocity: Vector3 = upDir * (verticalWave * bobbingSpeed)
 	
-	# 4. Ausweich-Impuls bei Treffer sanft abklingen lassen
 	dodgeVelocity = dodgeVelocity.lerp(Vector3.ZERO, 6.0 * delta)
 	
 	velocity = forwardVelocity + lateralVelocity + verticalVelocity + dodgeVelocity
 	move_and_slide()
 	
-	# Falls die Drohne eine Wand berührt, seitliche Richtung sofort umkehren
 	if is_on_wall():
 		strafeDirection *= -1.0
+	
+	# Grünen Ziel-Laser aktualisieren
+	updateAimLaser(distance)
+	
+	if distance <= attackRange:
+		fireTimer -= delta
+		if fireTimer <= 0.0:
+			shootAtShip()
+			fireTimer = fireInterval
+
+func shootAtShip() -> void:
+	if droneBulletScene == null or not is_instance_valid(targetShip) or muzzle == null:
+		return
+	
+	var bullet := droneBulletScene.instantiate() as Node3D
+	get_tree().get_current_scene().add_child(bullet)
+	bullet.global_position = muzzle.global_position
+	
+	var aimDir: Vector3 = (targetShip.global_position - muzzle.global_position).normalized()
+	if aimDir.length() > 0.001:
+		bullet.look_at(muzzle.global_position + aimDir, Vector3.UP)
 
 func _on_hit_box_body_entered(body: Node3D) -> void:
 	if isExploding:
@@ -115,8 +234,7 @@ func takeDamage(amount: float) -> void:
 	currentHealth = clampf(currentHealth - amount, 0.0, maxHealth)
 	healthBar.value = currentHealth
 	
-	# Bei Treffer ruckartig zur Seite/nach oben ausweichen
-	if targetShip != null:
+	if is_instance_valid(targetShip):
 		var toShip := (targetShip.global_position - global_position).normalized()
 		var rightDir := toShip.cross(Vector3.UP).normalized()
 		var sideSign := -1.0 if randf() < 0.5 else 1.0
@@ -130,7 +248,11 @@ func takeDamage(amount: float) -> void:
 func triggerExplosion() -> void:
 	isExploding = true
 	
-	# 1. Drohne unsichtbar machen und Kollisionen sofort abschalten
+	if laserPivot:
+		laserPivot.visible = false
+	if is_instance_valid(laserDot):
+		laserDot.queue_free()
+	
 	$BodyMesh.visible = false
 	$EyeMesh.visible = false
 	$HealthBarSprite.visible = false
@@ -139,7 +261,6 @@ func triggerExplosion() -> void:
 	hitBox.set_deferred("monitoring", false)
 	hitBox.set_deferred("monitorable", false)
 	
-	# 2. Partikel-Explosion (Funken & Feuerball-Trümmer) erzeugen
 	var particles := CPUParticles3D.new()
 	particles.emitting = true
 	particles.one_shot = true
@@ -178,7 +299,6 @@ func triggerExplosion() -> void:
 	particles.color_ramp = colorRamp
 	add_child(particles)
 	
-	# 3. Expandierende Feuerkugel (Schockwelle)
 	var flashMesh := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.35
@@ -195,7 +315,6 @@ func triggerExplosion() -> void:
 	flashMesh.mesh = sphere
 	add_child(flashMesh)
 	
-	# 4. Helles Explosionslicht, das den Nebel kurzzeitig erhellt
 	var explosionLight := OmniLight3D.new()
 	explosionLight.light_color = Color(1.0, 0.5, 0.1)
 	explosionLight.light_energy = 10.0
@@ -204,12 +323,14 @@ func triggerExplosion() -> void:
 	explosionLight.shadow_enabled = false
 	add_child(explosionLight)
 	
-	# 5. Animation (Licht blitzartig ausblenden, Feuerball ausdehnen und auflösen)
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(explosionLight, "light_energy", 0.0, 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tween.tween_property(flashMesh, "scale", Vector3(3.2, 3.2, 3.2), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(flashMat, "albedo_color:a", 0.0, 0.35)
 	
-	# Nach Abschluss der Partikel die gesamte Drohnen-Node löschen
 	get_tree().create_timer(0.8).timeout.connect(queue_free)
+
+func _exit_tree() -> void:
+	if is_instance_valid(laserDot):
+		laserDot.queue_free()

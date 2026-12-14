@@ -46,7 +46,7 @@ script = ExtResource("5_j48x4")
 transform = Transform3D(-4.371139e-08, -4.371139e-08, 1, -1, 1.9106855e-15, -4.371139e-08, 0, -1, -4.371139e-08, -0.8, 0.050000012, 0.45000002)
 light_color = Color(1, 0.45, 0, 1)
 light_energy = 6.0
-light_volumetric_fog_energy = 0.0
+light_volumetric_fog_energy = 1.5
 spot_range = 45.0
 spot_attenuation = 0.6
 
@@ -54,7 +54,7 @@ spot_attenuation = 0.6
 transform = Transform3D(-4.371139e-08, -4.371139e-08, 1, -1, 1.9106855e-15, -4.371139e-08, 0, -1, -4.371139e-08, -0.8, 0.050000012, -0.45000002)
 light_color = Color(1, 0.45, 0, 1)
 light_energy = 6.0
-light_volumetric_fog_energy = 0.0
+light_volumetric_fog_energy = 1.5
 spot_range = 45.0
 spot_attenuation = 0.6
 
@@ -109,8 +109,6 @@ transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-0
 
 [node name="BoostUwFront" parent="Thrusters" instance=ExtResource("7_rsikk")]
 transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-08, -1.3113416e-08, 0.29999998, -0.29999998, -2.6226832e-08, -3.9340247e-08, -0.4615023, 0, 0.008792539)
-
-[node name="ZoomedCamera" type="Camera3D" parent="."]
 
 [node name="FloorRayCast" type="RayCast3D" parent="."]
 transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
