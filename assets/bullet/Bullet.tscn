@@ -14,7 +14,7 @@ emission_energy_multiplier = 5.0
 
 [node name="Bullet" type="CharacterBody3D"]
 collision_layer = 4
-collision_mask = 9
+collision_mask = 13
 script = ExtResource("1_xjywo")
 
 [node name="Barrel1" type="MeshInstance3D" parent="."]
