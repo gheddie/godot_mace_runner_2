@@ -2,7 +2,7 @@ class_name TestDrone
 extends CharacterBody3D
 
 @export_group("Bewegung & Distanz")
-@export var moveSpeed: float = 3.5
+@export var moveSpeed: float = 1.0
 @export var retreatSpeed: float = 2.5
 @export var preferredDistance: float = 2.8
 @export var retreatDistance: float = 1.8

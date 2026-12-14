@@ -15,14 +15,13 @@ func _ready() -> void:
 	# spawnEnemy()
 	rotateLift()
 	lift.parentFork = self
-	pass
 	
 func rotateLift() -> void:
 	var liftRotation: float
-	var rand = randi_range(0,2)
+	var rand = randi_range(0, 2)
 	if rand == 1:
 		liftRotation = 0.0
-	elif  rand == 2:
+	elif rand == 2:
 		liftRotation = 90.0
 	else:
 		liftRotation = 180.0
@@ -31,10 +30,6 @@ func rotateLift() -> void:
 func spawnEnemy() -> void:
 	var enemy: TankEnemy = enemyInstance.instantiate()
 	enemy.global_position = spawner.global_position
-	enemy.scale.x = enemy.scale.x/5
-	enemy.scale.y = enemy.scale.y/5
-	enemy.scale.z = enemy.scale.z/5
-	# enemy.rotation_degrees = PlayerAccessInstance.player.rotation_degrees
 	get_tree().get_current_scene().add_child(enemy)
 	
 func getInstanceId() -> String:
@@ -56,13 +51,13 @@ func extend(extendedElement: BaseMaceElement) -> void:
 	var leftTrail = MaceElementFactoryInstance.buildTrailElement()
 	leftTrail.acceptPosition(getDockPositionLeft())
 	var rotationLeft = extendedElement.rotationDegrees + 30.0
-	leftTrail.rotateY(rotationLeft)
+	leftTrail.rotation_degrees.y = rotationLeft
 	leftTrail.rotationDegrees = rotationLeft
 	get_tree().get_current_scene().add_child(leftTrail)
 	# right
 	var rightTrail = MaceElementFactoryInstance.buildTrailElement()
 	rightTrail.acceptPosition(getDockPositionRight())
 	var rotationRight = extendedElement.rotationDegrees - 30.0
-	rightTrail.rotateY(rotationRight)
+	rightTrail.rotation_degrees.y = rotationRight
 	rightTrail.rotationDegrees = rotationRight
 	get_tree().get_current_scene().add_child(rightTrail)

@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://assets/testdrone/TestDrone.tscn" id="7_drone"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_f8r5u"]
-size = Vector3(8, 0.20124511, 5)
+size = Vector3(8, 0.2, 5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_j8rvx"]
 size = Vector3(8, 1.2, 0.5)
@@ -30,7 +30,7 @@ script = ExtResource("2_f8r5u")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0)
 
 [node name="BottomCollider" type="CollisionShape3D" parent="." index="1" unique_id=1918073260]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, -0.09930419, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, -0.1, 0)
 shape = SubResource("BoxShape3D_f8r5u")
 
 [node name="TopCollider1" type="CollisionShape3D" parent="." index="2" unique_id=1840030534]
@@ -91,28 +91,44 @@ transform = Transform3D(0.07999999, 0, 0, 0, -0.17320506, -0.04050001, 0, -0.099
 [node name="Floor" type="Node3D" parent="Cover" index="1" unique_id=91399438]
 
 [node name="PerforatedMetal1" parent="Cover/Floor" index="0" unique_id=145414720 instance=ExtResource("5_1r76h")]
-transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 1.1000001, -0.09999984, -0.90000004)
+transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 1.1000001, -0.0089835, -0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal2" parent="Cover/Floor" index="1" unique_id=1333904520 instance=ExtResource("5_1r76h")]
-transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 2.8000002, -0.09999984, -0.90000004)
+transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 2.8000002, -0.0089835, -0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal3" parent="Cover/Floor" index="2" unique_id=660291416 instance=ExtResource("5_1r76h")]
-transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 2.8000002, -0.09999982, 0.90000015)
+transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 2.8000002, -0.0089835, 0.90000015)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal4" parent="Cover/Floor" index="3" unique_id=425151823 instance=ExtResource("5_1r76h")]
-transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 1.1000001, -0.09999982, 0.90000004)
+transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 1.1000001, -0.0089835, 0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal5" parent="Cover/Floor" index="4" unique_id=640085704 instance=ExtResource("5_1r76h")]
-transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 5.2, -0.09999984, -0.90000004)
+transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 5.2, -0.0089835, -0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal6" parent="Cover/Floor" index="5" unique_id=80427566 instance=ExtResource("5_1r76h")]
-transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 6.9, -0.09999984, -0.90000004)
+transform = Transform3D(0.079999976, 0, 0, 0, 0.19999999, 0, 0, 0, -0.081000015, 6.9, -0.0089835, -0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal7" parent="Cover/Floor" index="6" unique_id=2124079020 instance=ExtResource("5_1r76h")]
-transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 6.9, -0.09999982, 0.90000015)
+transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 6.9, -0.0089835, 0.90000015)
+collision_layer = 0
+collision_mask = 0
 
 [node name="PerforatedMetal8" parent="Cover/Floor" index="7" unique_id=724017073 instance=ExtResource("5_1r76h")]
-transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 5.2, -0.09999982, 0.90000004)
+transform = Transform3D(-0.07999998, 0, -7.0812467e-09, 0, 0.19999999, 0, -6.99382e-09, 0, 0.081000015, 5.2, -0.0089835, 0.90000004)
+collision_layer = 0
+collision_mask = 0
 
 [node name="Exit" parent="." index="9" unique_id=1835350465 instance=ExtResource("6_66p6m")]
 transform = Transform3D(1.3, 0, 0, 0, 1.4, 0, 0, 0, 1, 2, -0.7, 10.8)

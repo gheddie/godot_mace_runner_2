@@ -16,20 +16,20 @@ size = Vector3(14.1, 2.1000001, 18)
 size = Vector3(12.2, 1, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_7wpic"]
-size = Vector3(1.5, 1, 1)
+size = Vector3(12.2, 1, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bs0eu"]
 size = Vector3(1, 2.1000001, 5)
 
-[node name="ForkTrailElement" instance=ExtResource("1_ijvp6")]
+[node name="ForkMaceElement" instance=ExtResource("1_ijvp6")]
 script = ExtResource("2_fevai")
 
 [node name="BottomCollider" type="CollisionShape3D" parent="." index="0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -0.100000024, -9.536743e-07)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -0.1, 0)
 shape = SubResource("BoxShape3D_fevai")
 
 [node name="fork" parent="." index="1" instance=ExtResource("2_s8jsc")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
 [node name="Area" type="Area3D" parent="." index="2"]
 collision_layer = 0
@@ -44,7 +44,7 @@ transform = Transform3D(0.90630776, 0, 0.42261827, 0, 2.8500001, 0, -0.42261827,
 shape = SubResource("BoxShape3D_o7ns2")
 
 [node name="RightCollider" type="CollisionShape3D" parent="." index="4"]
-transform = Transform3D(7.6129847, 0, -0.42261827, 0, 2, 0, 3.5499933, 0, 0.90630776, 5.24844, 0.8, 4.907496)
+transform = Transform3D(0.90630776, 0, -0.42261827, 0, 2.8500001, 0, 0.42261827, 0, 0.90630776, 5.3655844, 1.4, 4.9041667)
 shape = SubResource("BoxShape3D_7wpic")
 
 [node name="BackCollider" type="CollisionShape3D" parent="." index="5"]

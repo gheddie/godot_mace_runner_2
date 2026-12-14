@@ -5,7 +5,8 @@ const MAX_SPEED: float = 0.5
 const ROTATION_DIFF = 0.05
 const STRAFE_FACTOR = 1.5
 const CAMERA_SWING_FACTOR = 5.0
-const MAX_CAMERA_SWING_DEGREES = 20.0
+const MAX_CAMERA_SWING_UP_DEGREES = 40.0
+const MAX_CAMERA_SWING_DOWN_DEGREES = 20.0
 const CAMERA_SWINGBACK_FACTOR = 250.0
 const MAX_ASCENT = 1000.0
 const THRUST_UP_FORCE = 25.0
@@ -15,6 +16,11 @@ const THRUST_UP_FORCE = 25.0
 @export var maxShield: float = 100.0
 @export var shieldRegenDelay: float = 3.0
 @export var shieldRegenRate: float = 15.0
+
+@export_group("Hover-Federung")
+@export var hoverHeight: float = 0.35
+@export var hoverStiffness: float = 180.0
+@export var hoverDamping: float = 22.0
 
 var currentHealth: float
 var currentShield: float
@@ -67,11 +73,6 @@ var healthBar: ProgressBar
 var hitFlashRect: ColorRect
 var gameOverLabel: Label
 
-var shieldBubbleMesh: MeshInstance3D
-var shieldMaterial: ShaderMaterial
-var shieldImpactIntensity: float = 0.0
-var shieldActiveAlpha: float = 1.0
-
 func _ready() -> void:
 	gravity_scale = 1.5
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -79,71 +80,7 @@ func _ready() -> void:
 	
 	currentHealth = maxHealth
 	currentShield = maxShield
-	setupShieldVisual()
 	setupHud()
-
-func setupShieldVisual() -> void:
-	shieldBubbleMesh = MeshInstance3D.new()
-	shieldBubbleMesh.name = "ShieldBubble"
-	shieldBubbleMesh.position = Vector3(-0.15, 0.08, 0.0)
-	shieldBubbleMesh.scale = Vector3(1.15, 0.65, 0.78)
-	shieldBubbleMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
-	
-	var shader := Shader.new()
-	shader.code = """
-shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_back, unshaded;
-
-uniform vec4 shield_color : source_color = vec4(0.15, 0.75, 1.0, 1.0);
-uniform vec4 hit_color : source_color = vec4(0.6, 0.95, 1.0, 1.0);
-uniform float base_alpha : hint_range(0.0, 1.0) = 0.14;
-uniform float rim_power : hint_range(0.5, 8.0) = 3.2;
-uniform float impact_strength : hint_range(0.0, 1.0) = 0.0;
-uniform float active_alpha : hint_range(0.0, 1.0) = 1.0;
-
-void fragment() {
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
-	
-	// Feines Hex-/Energie-Wellenmuster ueber die Oberflaeche
-	float wave = sin(VERTEX.x * 18.0 + TIME * 3.0) * cos(VERTEX.y * 18.0 - TIME * 2.2) * sin(VERTEX.z * 18.0 + TIME * 2.5);
-	float grid = smoothstep(0.65, 0.95, abs(wave)) * 0.25;
-	float pulse = 0.85 + 0.15 * sin(TIME * 3.5);
-	
-	vec3 col = mix(shield_color.rgb, hit_color.rgb, impact_strength);
-	float alpha = (fresnel * (base_alpha + grid * 0.12) * pulse + fresnel * impact_strength * 0.65) * active_alpha;
-	
-	ALBEDO = col * (1.8 + impact_strength * 2.5);
-	ALPHA = clamp(alpha, 0.0, 0.95);
-}
-"""
-	shieldMaterial = ShaderMaterial.new()
-	shieldMaterial.shader = shader
-	sphere.material = shieldMaterial
-	shieldBubbleMesh.mesh = sphere
-	add_child(shieldBubbleMesh)
-
-func updateShieldVisual(delta: float) -> void:
-	if shieldMaterial == null or shieldBubbleMesh == null:
-		return
-	
-	shieldImpactIntensity = move_toward(shieldImpactIntensity, 0.0, delta * 3.2)
-	
-	var targetActive: float = 0.0
-	if currentShield > 0.0 and not isDestroyed:
-		# Sanftes Ein-/Ausblenden je nach Schildstaerke
-		targetActive = clampf(0.35 + 0.65 * (currentShield / maxShield), 0.0, 1.0)
-	
-	shieldActiveAlpha = move_toward(shieldActiveAlpha, targetActive, delta * 2.5)
-	shieldBubbleMesh.visible = shieldActiveAlpha > 0.01
-	
-	shieldMaterial.set_shader_parameter("impact_strength", shieldImpactIntensity)
-	shieldMaterial.set_shader_parameter("active_alpha", shieldActiveAlpha)
 
 func setupHud() -> void:
 	hudLayer = CanvasLayer.new()
@@ -221,7 +158,6 @@ func createStyledBar(fillColor: Color, maxVal: float) -> ProgressBar:
 	return bar
 
 func _process(delta: float) -> void:
-	updateShieldVisual(delta)
 	if isDestroyed:
 		return
 	fireBoosters()
@@ -243,7 +179,6 @@ func takeDamage(amount: float) -> void:
 	
 	if currentShield > 0.0:
 		shieldHit = true
-		shieldImpactIntensity = 1.0
 		var absorbed: float = minf(currentShield, remainingDamage)
 		currentShield -= absorbed
 		remainingDamage -= absorbed
@@ -279,8 +214,6 @@ func handleShipDestroyed() -> void:
 	$Body.visible = false
 	$WeaponHolder/Weapon1.visible = false
 	$WeaponHolder/Weapon2.visible = false
-	if shieldBubbleMesh:
-		shieldBubbleMesh.visible = false
 	$Collider.set_deferred("disabled", true)
 	freeze = true
 	
@@ -408,15 +341,8 @@ func handleLookAround(motion: Vector2, _delta: float) -> void:
 	if Input.is_action_pressed("look_around"):
 		swingLeft = false
 		swingRight = false
-		var absX = abs(weaponHolder.rotation_degrees.x)
-		var absY = abs(weaponHolder.rotation_degrees.y)
-		if weaponHolder.rotation_degrees.x >= -MAX_CAMERA_SWING_DEGREES and weaponHolder.rotation_degrees.x <= MAX_CAMERA_SWING_DEGREES:
-			weaponHolder.rotation_degrees.x -= mouse_motion.y * _delta * 1000.0 * CAMERA_SWING_FACTOR
-		else:
-			if weaponHolder.rotation_degrees.x >= 0.0:
-				weaponHolder.rotation_degrees.x = MAX_CAMERA_SWING_DEGREES
-			else:
-				weaponHolder.rotation_degrees.x = -MAX_CAMERA_SWING_DEGREES
+		var nextRotX: float = weaponHolder.rotation_degrees.x - mouse_motion.y * _delta * 1000.0 * CAMERA_SWING_FACTOR
+		weaponHolder.rotation_degrees.x = clampf(nextRotX, -MAX_CAMERA_SWING_UP_DEGREES, MAX_CAMERA_SWING_DOWN_DEGREES)
 		weaponHolder.rotation_degrees.y += mouse_motion.x * _delta * 1000.0 * CAMERA_SWING_FACTOR
 	else:
 		swingBackCamera(_delta)
@@ -438,10 +364,15 @@ func swingBackCamera(_delta: float) -> void:
 		weaponHolder.rotation_degrees.z += 1.0 * CAMERA_SWINGBACK_FACTOR * _delta
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	if floorRayCast.is_colliding():
-		var normal: Vector3 = floorRayCast.get_collision_normal()
-		var dotNormal: float = normal.dot(Vector3.UP)
-		if dotNormal > 0.9:
-			print(str("floor --> "), str(dotNormal))
-		else:
-			print(str("NO floor --> "), str(dotNormal))
+	if isDestroyed or not floorRayCast.is_colliding():
+		return
+	
+	var hitPoint: Vector3 = floorRayCast.get_collision_point()
+	var distanceToFloor: float = global_position.y - hitPoint.y
+	
+	if distanceToFloor < hoverHeight:
+		var compression: float = hoverHeight - distanceToFloor
+		var springForce: float = compression * hoverStiffness
+		var dampingForce: float = -state.linear_velocity.y * hoverDamping
+		var totalUpForce: float = maxf(springForce + dampingForce, 0.0)
+		state.apply_central_force(Vector3.UP * totalUpForce)
