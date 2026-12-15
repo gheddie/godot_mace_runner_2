@@ -38,6 +38,19 @@ enum WeaponSlot { PRIMARY, ROCKET }
 @export var rocketHomingDelay: float = 0.25
 @export var rocketMinGroundClearance: float = 0.35
 
+@export_group("Soundeffekte")
+@export var thrusterLoopSound: AudioStream
+@export var rocketFireSound: AudioStream
+@export var rocketExplosionSound: AudioStream
+@export var weaponSwitchSound: AudioStream
+@export var lockOnSound: AudioStream
+@export var shieldHitSound: AudioStream
+@export var hullHitSound: AudioStream
+@export var explosionSound: AudioStream
+
+var thrusterAudioPlayer: AudioStreamPlayer3D
+var uiAudioPlayer: AudioStreamPlayer
+
 var currentHealth: float
 var currentShield: float
 var timeSinceLastHit: float = 0.0
@@ -123,7 +136,36 @@ func _ready() -> void:
 	currentHealth = maxHealth
 	currentShield = maxShield
 	setupHud()
+	setupAudio()
 	updateWeaponHud()
+
+func setupAudio() -> void:
+	thrusterAudioPlayer = AudioStreamPlayer3D.new()
+	thrusterAudioPlayer.stream = thrusterLoopSound
+	thrusterAudioPlayer.autoplay = false
+	thrusterAudioPlayer.max_distance = 50.0
+	add_child(thrusterAudioPlayer)
+	
+	uiAudioPlayer = AudioStreamPlayer.new()
+	add_child(uiAudioPlayer)
+
+func playUiSound(stream: AudioStream, pitchMin: float = 0.95, pitchMax: float = 1.05) -> void:
+	if stream == null or uiAudioPlayer == null:
+		return
+	uiAudioPlayer.stream = stream
+	uiAudioPlayer.pitch_scale = randf_range(pitchMin, pitchMax)
+	uiAudioPlayer.play()
+
+func playSoundAtPosition(stream: AudioStream, pos: Vector3, pitchMin: float = 0.9, pitchMax: float = 1.1) -> void:
+	if stream == null:
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream
+	player.pitch_scale = randf_range(pitchMin, pitchMax)
+	get_tree().get_current_scene().add_child(player)
+	player.global_position = pos
+	player.finished.connect(player.queue_free)
+	player.play()
 
 func setupHud() -> void:
 	hudLayer = CanvasLayer.new()
@@ -436,6 +478,7 @@ func switchWeapon() -> void:
 		activeWeapon = WeaponSlot.ROCKET
 	else:
 		activeWeapon = WeaponSlot.PRIMARY
+	playUiSound(weaponSwitchSound, 1.0, 1.0)
 	updateWeaponHud()
 
 func createStyledBar(fillColor: Color, maxVal: float) -> ProgressBar:
@@ -564,6 +607,8 @@ func updateRocketSystem(delta: float) -> void:
 			bestAngle = angle
 			bestTarget = drone
 	
+	if bestTarget != null and bestTarget != lockedTarget:
+		playUiSound(lockOnSound, 1.0, 1.0)
 	lockedTarget = bestTarget
 	
 	if lockReticle:
@@ -601,6 +646,7 @@ func takeDamage(amount: float) -> void:
 		healthBar.value = currentHealth
 	
 	triggerHitFeedback(shieldHit)
+	playUiSound(shieldHitSound if shieldHit else hullHitSound)
 	
 	if currentHealth <= 0.0:
 		handleShipDestroyed()
@@ -662,6 +708,7 @@ func handleShipDestroyed() -> void:
 	particleMesh.material = particleMat
 	particles.mesh = particleMesh
 	add_child(particles)
+	playSoundAtPosition(explosionSound, global_position)
 	
 	get_tree().create_timer(2.0).timeout.connect(func():
 		if is_inside_tree():
@@ -684,6 +731,19 @@ func fireBoosters() -> void:
 	boostUwFront.visible = boostUp
 	boostUwLeft.visible = boostUp
 	boostUwRight.visible = boostUp
+	
+	var isThrusting: bool = moveForward or moveBackward or turnLeft or turnRight or boostUp
+	if thrusterAudioPlayer and thrusterLoopSound:
+		if isThrusting:
+			if not thrusterAudioPlayer.playing:
+				thrusterAudioPlayer.play()
+			var targetPitch: float = 1.25 if (moveForward or boostUp) else 1.05
+			thrusterAudioPlayer.pitch_scale = move_toward(thrusterAudioPlayer.pitch_scale, targetPitch, 0.05)
+		else:
+			if thrusterAudioPlayer.playing:
+				thrusterAudioPlayer.pitch_scale = move_toward(thrusterAudioPlayer.pitch_scale, 0.8, 0.05)
+				if thrusterAudioPlayer.pitch_scale <= 0.82:
+					thrusterAudioPlayer.stop()
 
 func _physics_process(delta: float) -> void:
 	if isDestroyed:
@@ -926,6 +986,7 @@ func fireRocket() -> void:
 	get_tree().get_current_scene().add_child(rocket)
 	rocket.global_position = spawnPos
 	rocket.look_at(spawnPos + launchDir, Vector3.UP)
+	playSoundAtPosition(rocketFireSound, spawnPos)
 	
 	var state := {"vel": launchDir * (rocketSpeed * 0.75), "life": 4.0, "elapsed": 0.0, "exploded": false}
 	var shipRid: RID = get_rid()
@@ -950,6 +1011,7 @@ func fireRocket() -> void:
 		boom.mesh = s
 		get_tree().get_current_scene().add_child(boom)
 		boom.global_position = hitPos
+		playSoundAtPosition(rocketExplosionSound, hitPos)
 		
 		var tw := boom.create_tween()
 		tw.set_parallel(true)
