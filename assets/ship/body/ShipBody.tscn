@@ -1,7 +1,100 @@
-[gd_scene load_steps=2 format=3 uid="uid://1plr1se3cupc"]
+[gd_scene format=3 uid="uid://1plr1se3cupc"]
 
 [ext_resource type="PackedScene" uid="uid://ht50e4vivaps" path="res://assets/ship/body/SpaceshipBody.glb" id="1_8xfqf"]
+[ext_resource type="Script" uid="uid://bwfvji5b530qc" path="res://assets/ship/body/ShipBody.gd" id="2_blink"]
 
-[node name="ShipBody" type="StaticBody3D"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_urofv"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
 
-[node name="SpaceshipBody" parent="." instance=ExtResource("1_8xfqf")]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g86cf"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wj2xh"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i7ev7"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nnip7"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pdkx2"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mwdpb"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_86swg"]
+cull_mode = 2
+albedo_color = Color(1, 0.05, 0.05, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0, 0, 1)
+emission_energy_multiplier = 0.2
+
+[node name="ShipBody" type="StaticBody3D" unique_id=1991608475]
+script = ExtResource("2_blink")
+blinkEnabled = true
+
+[node name="SpaceshipBody" parent="." unique_id=24653488 instance=ExtResource("1_8xfqf")]
+
+[node name="Posi1" parent="SpaceshipBody" index="9" unique_id=747631598]
+material_override = SubResource("StandardMaterial3D_urofv")
+
+[node name="Posi8" parent="SpaceshipBody" index="10" unique_id=279206579]
+material_override = SubResource("StandardMaterial3D_g86cf")
+
+[node name="Posi7" parent="SpaceshipBody" index="11" unique_id=1752302608]
+material_override = SubResource("StandardMaterial3D_wj2xh")
+
+[node name="Posi6" parent="SpaceshipBody" index="12" unique_id=1680964935]
+material_override = SubResource("StandardMaterial3D_i7ev7")
+
+[node name="Posi5" parent="SpaceshipBody" index="13" unique_id=454691877]
+material_override = SubResource("StandardMaterial3D_nnip7")
+
+[node name="Posi4" parent="SpaceshipBody" index="14" unique_id=1372816751]
+material_override = SubResource("StandardMaterial3D_pdkx2")
+
+[node name="Posi3" parent="SpaceshipBody" index="15" unique_id=285897616]
+material_override = SubResource("StandardMaterial3D_mwdpb")
+
+[node name="Posi2" parent="SpaceshipBody" index="16" unique_id=482601435]
+material_override = SubResource("StandardMaterial3D_86swg")
+
+[editable path="SpaceshipBody"]
