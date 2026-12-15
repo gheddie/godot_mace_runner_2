@@ -1,15 +1,15 @@
 class_name Ship
 extends RigidBody3D
 
-const MAX_SPEED: float = 0.5
-const ROTATION_DIFF = 0.05
-const STRAFE_FACTOR = 1.5
-const CAMERA_SWING_FACTOR = 5.0
-const MAX_CAMERA_SWING_UP_DEGREES = 40.0
-const MAX_CAMERA_SWING_DOWN_DEGREES = 20.0
-const CAMERA_SWINGBACK_FACTOR = 250.0
-const MAX_ASCENT = 1000.0
-const THRUST_UP_FORCE = 25.0
+const MOVE_FORCE: float = 35.0
+const STRAFE_FACTOR: float = 1.5
+const CAMERA_SWING_FACTOR: float = 5.0
+const MAX_CAMERA_SWING_UP_DEGREES: float = 40.0
+const MAX_CAMERA_SWING_DOWN_DEGREES: float = 20.0
+const CAMERA_SWINGBACK_FACTOR: float = 250.0
+const MAX_ASCENT: float = 1000.0
+const THRUST_UP_FORCE: float = 25.0
+const LINEAR_DAMPING: float = 3.0
 
 enum WeaponSlot { PRIMARY, ROCKET }
 
@@ -32,7 +32,6 @@ var timeSinceLastHit: float = 0.0
 var isDestroyed: bool = false
 var activeWeapon: WeaponSlot = WeaponSlot.PRIMARY
 
-var speed := 1.0
 var body_rotation: float
 var currentSurfaceNormal: Vector3 = Vector3.UP
 var mouse_motion := Vector2.ZERO
@@ -84,6 +83,12 @@ var inactiveSlotStyle: StyleBoxFlat
 
 func _ready() -> void:
 	gravity_scale = 1.5
+	linear_damp = LINEAR_DAMPING
+	angular_damp = 10.0
+	axis_lock_angular_x = true
+	axis_lock_angular_y = true
+	axis_lock_angular_z = true
+	
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	shipCamera.current = true
 	body_rotation = rotation.y
@@ -385,62 +390,77 @@ func fireBoosters() -> void:
 	boostUwFront.visible = boostUp
 	boostUwLeft.visible = boostUp
 	boostUwRight.visible = boostUp
-	
-func _physics_process(_delta: float) -> void:
+
+func _physics_process(delta: float) -> void:
 	if isDestroyed:
 		return
+	
 	handle_rotation(mouse_motion)
-	updateSurfaceAlignment(_delta)
-	handleLookAround(_delta)
+	handleLookAround(delta)
 	
-	var velocity := Vector3.ZERO
+	moveForward = Input.is_action_pressed("move_forward")
+	moveBackward = Input.is_action_pressed("move_backward")
+	turnRight = Input.is_action_pressed("turn_right")
+	turnLeft = Input.is_action_pressed("turn_left")
+	boostUp = Input.is_action_pressed("thrust_upwards") and global_position.y <= MAX_ASCENT
 	
-	if Input.is_action_pressed('move_forward'):
-		velocity.x -= clamp(speed, 0.0, MAX_SPEED)
-		moveForward = true
-	else:
-		moveForward = false
-		
-	if Input.is_action_pressed('move_backward'):
-		velocity.x += clamp(speed, 0.0, MAX_SPEED)
-		moveBackward = true
-	else:
-		moveBackward = false
-		
-	if Input.is_action_pressed('turn_right'):
-		velocity.z -= clamp(speed, 0.0, MAX_SPEED) * STRAFE_FACTOR
-		turnRight = true
-	else:
-		turnRight = false
-		
-	if Input.is_action_pressed('turn_left'):
-		velocity.z += clamp(speed, 0.0, MAX_SPEED) * STRAFE_FACTOR
-		turnLeft = true
-	else:
-		turnLeft = false
-		
-	apply_impulse(global_transform.basis * velocity, Vector3.ZERO)
-	thrust_upwards()
 	if Input.is_action_pressed("shoot"):
 		shoot()
 		
 	mouse_motion = Vector2.ZERO
 
-func updateSurfaceAlignment(_delta: float) -> void:
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if isDestroyed:
+		return
+	
+	var step: float = state.step
+	
+	updateSurfaceAlignment(state, step)
+	
+	var localInput := Vector3.ZERO
+	if moveForward:
+		localInput.x -= 1.0
+	if moveBackward:
+		localInput.x += 1.0
+	if turnRight:
+		localInput.z -= STRAFE_FACTOR
+	if turnLeft:
+		localInput.z += STRAFE_FACTOR
+		
+	if localInput != Vector3.ZERO:
+		localInput = localInput.normalized() * MOVE_FORCE
+		var worldForce: Vector3 = state.transform.basis * localInput
+		state.apply_central_force(worldForce)
+	
+	if boostUp:
+		state.apply_central_force(Vector3.UP * THRUST_UP_FORCE)
+	
+	if floorRayCast.is_colliding():
+		var hitPoint: Vector3 = floorRayCast.get_collision_point()
+		var distanceToFloor: float = state.transform.origin.y - hitPoint.y
+		
+		if distanceToFloor < hoverHeight:
+			var compression: float = hoverHeight - distanceToFloor
+			var springForce: float = compression * hoverStiffness
+			var dampingForce: float = -state.linear_velocity.y * hoverDamping
+			var totalUpForce: float = maxf(springForce + dampingForce, 0.0)
+			state.apply_central_force(Vector3.UP * totalUpForce)
+
+func updateSurfaceAlignment(state: PhysicsDirectBodyState3D, delta: float) -> void:
 	floorRayCast.global_basis = Basis.IDENTITY
 	floorRayCast.force_raycast_update()
 	
 	var targetNormal: Vector3 = Vector3.UP
 	if floorRayCast.is_colliding():
 		var hitPoint: Vector3 = floorRayCast.get_collision_point()
-		var distanceToFloor: float = global_position.y - hitPoint.y
+		var distanceToFloor: float = state.transform.origin.y - hitPoint.y
 		if distanceToFloor <= hoverHeight * 2.5:
 			var hitNormal: Vector3 = floorRayCast.get_collision_normal().normalized()
 			var slopeAngle: float = rad_to_deg(hitNormal.angle_to(Vector3.UP))
 			if slopeAngle <= maxSlopeAngleDegrees:
 				targetNormal = hitNormal
 	
-	currentSurfaceNormal = currentSurfaceNormal.slerp(targetNormal, clampf(surfaceAlignSpeed * _delta, 0.0, 1.0)).normalized()
+	currentSurfaceNormal = currentSurfaceNormal.slerp(targetNormal, clampf(surfaceAlignSpeed * delta, 0.0, 1.0)).normalized()
 	
 	var yawBasis := Basis(Vector3.UP, body_rotation)
 	var yawForward: Vector3 = -yawBasis.x
@@ -451,7 +471,7 @@ func updateSurfaceAlignment(_delta: float) -> void:
 		alignedRight = yawRight
 	var alignedForward: Vector3 = currentSurfaceNormal.cross(alignedRight).normalized()
 	
-	global_transform.basis = Basis(-alignedForward, currentSurfaceNormal, -alignedRight).orthonormalized()
+	state.transform.basis = Basis(-alignedForward, currentSurfaceNormal, -alignedRight).orthonormalized()
 
 func shoot() -> void:
 	if activeWeapon == WeaponSlot.PRIMARY:
@@ -461,14 +481,6 @@ func shoot() -> void:
 			crossHair.trigger_fire()
 	else:
 		pass
-	
-func thrust_upwards() -> void:
-	if global_position.y <= MAX_ASCENT:
-		if Input.is_action_pressed("thrust_upwards"):
-			apply_force(Vector3(0,THRUST_UP_FORCE,0),Vector3(0,0,0))
-			boostUp = true
-		else:
-			boostUp = false
 
 func _input(event: InputEvent) -> void:
 	if isDestroyed:
@@ -509,17 +521,3 @@ func swingBackCamera(_delta: float) -> void:
 	weaponHolder.rotation_degrees.x = move_toward(weaponHolder.rotation_degrees.x, 0.0, step)
 	weaponHolder.rotation_degrees.y = move_toward(weaponHolder.rotation_degrees.y, -90.0, step)
 	weaponHolder.rotation_degrees.z = move_toward(weaponHolder.rotation_degrees.z, 0.0, step)
-
-func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	if isDestroyed or not floorRayCast.is_colliding():
-		return
-	
-	var hitPoint: Vector3 = floorRayCast.get_collision_point()
-	var distanceToFloor: float = global_position.y - hitPoint.y
-	
-	if distanceToFloor < hoverHeight:
-		var compression: float = hoverHeight - distanceToFloor
-		var springForce: float = compression * hoverStiffness
-		var dampingForce: float = -state.linear_velocity.y * hoverDamping
-		var totalUpForce: float = maxf(springForce + dampingForce, 0.0)
-		state.apply_central_force(Vector3.UP * totalUpForce)
