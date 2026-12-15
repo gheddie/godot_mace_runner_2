@@ -65,6 +65,9 @@ var swingLeft: bool = false
 var swingRight: bool = false
 
 var boostUp: bool = false
+var isAltitudeLocked: bool = false
+var targetAltitude: float = 0.0
+var canLockOnRelease: bool = false
 
 @onready var weapon1: Weapon = $WeaponHolder/Weapon1
 @onready var weapon2: Weapon = $WeaponHolder/Weapon2
@@ -618,6 +621,8 @@ func handleShipDestroyed() -> void:
 	swingLeft = false
 	swingRight = false
 	boostUp = false
+	isAltitudeLocked = false
+	canLockOnRelease = false
 	fireBoosters()
 	
 	if offscreenArrowContainer:
@@ -691,12 +696,37 @@ func _physics_process(delta: float) -> void:
 	moveBackward = Input.is_action_pressed("move_backward")
 	turnRight = Input.is_action_pressed("turn_right")
 	turnLeft = Input.is_action_pressed("turn_left")
-	boostUp = Input.is_action_pressed("thrust_upwards") and global_position.y <= MAX_ASCENT
+	
+	var isThrustPressed: bool = Input.is_action_pressed("thrust_upwards")
+	
+	if Input.is_action_just_pressed("thrust_upwards"):
+		if isAltitudeLocked:
+			isAltitudeLocked = false
+			canLockOnRelease = false
+			gravity_scale = 1.5
+			sleeping = false
+		else:
+			canLockOnRelease = true
+	
+	boostUp = isThrustPressed and canLockOnRelease and global_position.y <= MAX_ASCENT
+	
+	if not isThrustPressed and canLockOnRelease:
+		canLockOnRelease = false
+		if not isNearFloor():
+			isAltitudeLocked = true
+			targetAltitude = global_position.y
+			gravity_scale = 0.0
 	
 	if Input.is_action_pressed("shoot"):
 		shoot()
 		
 	mouse_motion = Vector2.ZERO
+
+func isNearFloor() -> bool:
+	if floorRayCast.is_colliding():
+		var distanceToFloor: float = global_position.y - floorRayCast.get_collision_point().y
+		return distanceToFloor <= hoverHeight * 1.3
+	return false
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if isDestroyed:
@@ -723,7 +753,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if boostUp:
 		state.apply_central_force(Vector3.UP * THRUST_UP_FORCE)
 	
-	if floorRayCast.is_colliding():
+	if isAltitudeLocked:
+		if floorRayCast.is_colliding():
+			var minSafeAltitude: float = floorRayCast.get_collision_point().y + hoverHeight
+			if targetAltitude < minSafeAltitude:
+				targetAltitude = minSafeAltitude
+		
+		var altitudeError: float = targetAltitude - state.transform.origin.y
+		var springForce: float = altitudeError * hoverStiffness
+		var dampingForce: float = -state.linear_velocity.y * hoverDamping
+		state.apply_central_force(Vector3.UP * (springForce + dampingForce))
+	
+	elif floorRayCast.is_colliding():
 		var hitPoint: Vector3 = floorRayCast.get_collision_point()
 		var distanceToFloor: float = state.transform.origin.y - hitPoint.y
 		

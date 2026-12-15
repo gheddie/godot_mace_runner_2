@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://bu20fn85guvwl"]
+[gd_scene format=3 uid="uid://bu20fn85guvwl"]
 
 [ext_resource type="PackedScene" uid="uid://1plr1se3cupc" path="res://assets/ship/body/ShipBody.tscn" id="1_rgt4d"]
 [ext_resource type="Script" uid="uid://decg5ddv6hyxk" path="res://assets/ship/ship.gd" id="1_tf6b1"]
@@ -10,7 +10,7 @@
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_awu8b"]
 
-[node name="Ship" type="RigidBody3D"]
+[node name="Ship" type="RigidBody3D" unique_id=1791348857]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
 collision_layer = 2
 collision_mask = 25
@@ -18,31 +18,31 @@ lock_rotation = true
 continuous_cd = true
 script = ExtResource("1_tf6b1")
 
-[node name="Body" parent="." instance=ExtResource("1_rgt4d")]
+[node name="Body" parent="." unique_id=335742995 instance=ExtResource("1_rgt4d")]
 transform = Transform3D(0.11199999, 0, 0, 0, 0.084, 0, 0, 0, 0.084, -0.11199999, 0, 0)
 
-[node name="Truster1" parent="." instance=ExtResource("2_a6jxq")]
+[node name="Truster1" parent="." unique_id=1419917364 instance=ExtResource("2_a6jxq")]
 transform = Transform3D(0.11199999, 0, 0, 0, 0.084, 0, 0, 0, 0.084, 0.055999994, 0, 0.20999998)
 
-[node name="Truster2" parent="." instance=ExtResource("2_a6jxq")]
+[node name="Truster2" parent="." unique_id=950843925 instance=ExtResource("2_a6jxq")]
 transform = Transform3D(0.11199999, 0, 0, 0, 0.084, 0, 0, 0, 0.084, 0.055999994, 0, -0.20999998)
 
-[node name="Collider" type="CollisionShape3D" parent="."]
+[node name="Collider" type="CollisionShape3D" parent="." unique_id=604516955]
 transform = Transform3D(-1.835878e-08, -0.6, -8.742277e-08, 0.42000002, -2.6226834e-08, 8.742277e-08, -3.6717566e-08, -5.2453668e-08, 0.99999994, -0.15000005, 0.10000001, -2.5431184e-08)
 shape = SubResource("CapsuleShape3D_awu8b")
 
-[node name="CenterContainerDefault" type="CenterContainer" parent="."]
+[node name="CenterContainerDefault" type="CenterContainer" parent="." unique_id=2094539924]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="CrossHairDefault" type="Control" parent="CenterContainerDefault"]
+[node name="CrossHairDefault" type="Control" parent="CenterContainerDefault" unique_id=802332271]
 layout_mode = 2
 script = ExtResource("5_j48x4")
 
-[node name="SpotLightLeft" type="SpotLight3D" parent="."]
+[node name="SpotLightLeft" type="SpotLight3D" parent="." unique_id=2042859520]
 transform = Transform3D(-4.371139e-08, -4.371139e-08, 1, -1, 1.9106855e-15, -4.371139e-08, 0, -1, -4.371139e-08, -0.8, 0.050000012, 0.45000002)
 light_color = Color(1, 0.45, 0, 1)
 light_energy = 6.0
@@ -50,7 +50,7 @@ light_volumetric_fog_energy = 1.5
 spot_range = 45.0
 spot_attenuation = 0.6
 
-[node name="SpotLightRight" type="SpotLight3D" parent="."]
+[node name="SpotLightRight" type="SpotLight3D" parent="." unique_id=882836713]
 transform = Transform3D(-4.371139e-08, -4.371139e-08, 1, -1, 1.9106855e-15, -4.371139e-08, 0, -1, -4.371139e-08, -0.8, 0.050000012, -0.45000002)
 light_color = Color(1, 0.45, 0, 1)
 light_energy = 6.0
@@ -58,62 +58,62 @@ light_volumetric_fog_energy = 1.5
 spot_range = 45.0
 spot_attenuation = 0.6
 
-[node name="WeaponHolder" parent="." instance=ExtResource("6_awu8b")]
+[node name="WeaponHolder" parent="." unique_id=1720225562 instance=ExtResource("6_awu8b")]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0.05, 0.2, 0)
 
 [node name="enemy_mech_weaponholder" parent="WeaponHolder" index="0"]
 transform = Transform3D(0.06, 0, 0, 0, 0.072, 0, 0, 0, 0.04, 0, 0, 0)
 
-[node name="Weapon1" parent="WeaponHolder" instance=ExtResource("4_35tq0")]
-transform = Transform3D(-2.1855694e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855694e-09, -0.1875, 0.025, 0.0333)
+[node name="Weapon1" parent="WeaponHolder" unique_id=144476570 instance=ExtResource("4_35tq0")]
+transform = Transform3D(-2.1855695e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855695e-09, -0.1875, 0.025, 0.0333)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Weapon2" parent="WeaponHolder" instance=ExtResource("4_35tq0")]
-transform = Transform3D(-2.1855694e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855694e-09, 0.1875, 0.025, 0.0333)
+[node name="Weapon2" parent="WeaponHolder" unique_id=448609256 instance=ExtResource("4_35tq0")]
+transform = Transform3D(-2.1855695e-09, 0, -0.05, 0, 0.05, 0, 0.05, 0, -2.1855695e-09, 0.1875, 0.025, 0.0333)
 collision_layer = 0
 collision_mask = 0
 
-[node name="Camera3D" type="Camera3D" parent="WeaponHolder"]
-transform = Transform3D(-1, 0, -8.742278e-08, -2.262668e-08, 0.9659258, 0.25881904, 8.444392e-08, 0.25881904, -0.9659258, 0, 0.375, -0.633)
+[node name="Camera3D" type="Camera3D" parent="WeaponHolder" unique_id=1913130663]
+transform = Transform3D(-1, -8.881784e-16, -8.742279e-08, -2.262668e-08, 0.9659259, 0.25881907, 8.444392e-08, 0.25881907, -0.9659258, 8.74228e-09, 0.375, -0.833)
 current = true
 
-[node name="Thrusters" type="Node3D" parent="."]
+[node name="Thrusters" type="Node3D" parent="." unique_id=1176601693]
 
-[node name="BoostFwRight" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostFwRight" parent="Thrusters" unique_id=1551728093 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-4.371139e-09, 0, -0.1, 0, 0.1, 0, 0.1, 0, -4.371139e-09, 0.24000002, 0, -0.20999998)
 
-[node name="BoostRight" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostRight" parent="Thrusters" unique_id=1566868459 instance=ExtResource("7_rsikk")]
 transform = Transform3D(0.25, 0, -1.7763568e-15, 0, 0.25, 0, 1.7763568e-15, 0, 0.25, 4.8161105e-08, 0, -0.21)
 
-[node name="BoostLeft" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostLeft" parent="Thrusters" unique_id=1181126352 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-0.25, 0, -3.774895e-08, 0, 0.25, 0, 3.774895e-08, 0, -0.25, 1.14435394e-08, 0, 0.21)
 
-[node name="BoostFwLeft" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostFwLeft" parent="Thrusters" unique_id=107863709 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-4.371139e-09, 0, -0.1, 0, 0.1, 0, 0.1, 0, -4.371139e-09, 0.24, 0, 0.21000001)
 
-[node name="BoostBwRight" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostBwRight" parent="Thrusters" unique_id=1383031706 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-1.3113417e-08, 0, 0.3, 0, 0.3, 0, -0.3, 0, -1.3113417e-08, -0.29999992, 0, -0.21000002)
 
-[node name="BoostBwLeft" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostBwLeft" parent="Thrusters" unique_id=372667863 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-1.3113417e-08, 0, 0.3, 0, 0.3, 0, -0.3, 0, -1.3113417e-08, -0.29999998, 0, 0.20999996)
 
-[node name="BoostRightSwing" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostRightSwing" parent="Thrusters" unique_id=1535383660 instance=ExtResource("7_rsikk")]
 transform = Transform3D(0.21650635, 0, 0.12499999, 0, 0.25, 0, -0.12499999, 0, 0.21650635, -0.13999996, 0, -0.21000001)
 
-[node name="BoostLeftSwing" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostLeftSwing" parent="Thrusters" unique_id=467257405 instance=ExtResource("7_rsikk")]
 transform = Transform3D(-0.21650636, 0, 0.12499997, 0, 0.25, 0, -0.12499997, 0, -0.21650636, -0.13999999, 0, 0.20999998)
 
-[node name="BoostUwRight" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostUwRight" parent="Thrusters" unique_id=865586729 instance=ExtResource("7_rsikk")]
 transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-08, -1.3113416e-08, 0.29999998, -0.29999998, -2.6226832e-08, -3.9340247e-08, 7.70892e-08, 0, -0.19999999)
 
-[node name="BoostUwLeft" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostUwLeft" parent="Thrusters" unique_id=1328991312 instance=ExtResource("7_rsikk")]
 transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-08, -1.3113416e-08, 0.29999998, -0.29999998, -2.6226832e-08, -3.9340247e-08, 4.037163e-08, 0, 0.22000006)
 
-[node name="BoostUwFront" parent="Thrusters" instance=ExtResource("7_rsikk")]
+[node name="BoostUwFront" parent="Thrusters" unique_id=1750085883 instance=ExtResource("7_rsikk")]
 transform = Transform3D(2.6226832e-08, -0.29999998, -1.3113413e-08, -3.934025e-08, -1.3113416e-08, 0.29999998, -0.29999998, -2.6226832e-08, -3.9340247e-08, -0.4615023, 0, 0.008792539)
 
-[node name="FloorRayCast" type="RayCast3D" parent="."]
+[node name="FloorRayCast" type="RayCast3D" parent="." unique_id=606074126]
 transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
 
 [editable path="WeaponHolder"]
