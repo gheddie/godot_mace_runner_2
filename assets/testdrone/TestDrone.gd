@@ -40,11 +40,13 @@ var muzzle: Marker3D = null
 var laserPivot: Node3D = null
 var laserMesh: MeshInstance3D = null
 var laserDot: MeshInstance3D = null
+var markerSprite: Sprite3D = null
 
 @onready var healthBar: ProgressBar = $SubViewport/HealthBar
 @onready var hitBox: Area3D = $HitBox
 
 func _ready() -> void:
+	add_to_group("drones")
 	currentHealth = maxHealth
 	healthBar.max_value = maxHealth
 	healthBar.value = currentHealth
@@ -58,6 +60,7 @@ func _ready() -> void:
 		add_child(muzzle)
 	
 	setupAimLaser()
+	setupTargetMarker()
 	
 	phaseOffset = randf() * TAU
 	strafeDirection = -1.0 if randf() < 0.5 else 1.0
@@ -65,6 +68,39 @@ func _ready() -> void:
 	fireTimer = randf_range(0.6, fireInterval)
 	
 	hitBox.body_entered.connect(_on_hit_box_body_entered)
+
+func setupTargetMarker() -> void:
+	var size: int = 48
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	
+	var borderCol := Color(0.15, 0.75, 1.0, 1.0)
+	var borderThickness: int = 3
+	
+	for y in range(6, size - 6):
+		var progress: float = float(y - 6) / float(size - 13)
+		var halfWidth: int = int((1.0 - progress) * (size * 0.42))
+		var centerX: int = size / 2
+		for x in range(centerX - halfWidth, centerX + halfWidth + 1):
+			if y < 6 + borderThickness or x < centerX - halfWidth + borderThickness or x > centerX + halfWidth - borderThickness:
+				img.set_pixel(x, y, borderCol)
+	
+	var markerMat := StandardMaterial3D.new()
+	markerMat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	markerMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	markerMat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	markerMat.no_depth_test = true
+	markerMat.disable_fog = true
+	markerMat.albedo_texture = ImageTexture.create_from_image(img)
+	
+	markerSprite = Sprite3D.new()
+	markerSprite.name = "TargetMarkerSprite"
+	markerSprite.texture = markerMat.albedo_texture
+	markerSprite.material_override = markerMat
+	markerSprite.position = Vector3(0.0, 0.82, 0.0)
+	markerSprite.pixel_size = 0.0055
+	markerSprite.render_priority = 10
+	add_child(markerSprite)
 
 func setupAimLaser() -> void:
 	laserPivot = Node3D.new()
@@ -89,12 +125,10 @@ func setupAimLaser() -> void:
 	
 	laserMesh = MeshInstance3D.new()
 	laserMesh.mesh = cylinder
-	# Zylinder entlang der -Z-Achse ausrichten und um 0.5m nach vorne verschieben (damit 0 am Muzzle liegt)
 	laserMesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	laserMesh.position = Vector3(0.0, 0.0, -0.5)
 	laserPivot.add_child(laserMesh)
 	
-	# Kleiner grüner Zielpunkt direkt auf der Schiffs-Oberfläche
 	var dotSphere := SphereMesh.new()
 	dotSphere.radius = laserThickness * 2.2
 	dotSphere.height = laserThickness * 4.4
@@ -122,11 +156,10 @@ func updateAimLaser(distanceToShip: float) -> void:
 	var startPos: Vector3 = muzzle.global_position
 	var targetPos: Vector3 = targetShip.global_position
 	
-	# Raycast prüfen, ob eine Wand oder das Schiff den Strahl vorher blockiert
 	var spaceState := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(startPos, targetPos)
 	query.exclude = [self.get_rid(), hitBox.get_rid()]
-	query.collision_mask = 3 # Schicht 1 (Wände) + Schicht 2 (Schiff)
+	query.collision_mask = 3
 	
 	var result := spaceState.intersect_ray(query)
 	var endPos: Vector3 = targetPos
@@ -156,6 +189,9 @@ func _physics_process(delta: float) -> void:
 		return
 		
 	flightTime += delta
+	
+	if markerSprite:
+		markerSprite.position.y = 0.82 + sin(flightTime * 5.0) * 0.04
 	
 	if flightTime >= nextDirectionChangeTime:
 		strafeDirection *= -1.0
@@ -199,7 +235,6 @@ func _physics_process(delta: float) -> void:
 	if is_on_wall():
 		strafeDirection *= -1.0
 	
-	# Grünen Ziel-Laser aktualisieren
 	updateAimLaser(distance)
 	
 	if distance <= attackRange:
@@ -247,7 +282,10 @@ func takeDamage(amount: float) -> void:
 
 func triggerExplosion() -> void:
 	isExploding = true
+	remove_from_group("drones")
 	
+	if markerSprite:
+		markerSprite.visible = false
 	if laserPivot:
 		laserPivot.visible = false
 	if is_instance_valid(laserDot):

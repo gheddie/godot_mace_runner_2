@@ -3,13 +3,15 @@ extends RigidBody3D
 
 const MOVE_FORCE: float = 35.0
 const STRAFE_FACTOR: float = 1.5
-const CAMERA_SWING_FACTOR: float = 5.0
-const MAX_CAMERA_SWING_UP_DEGREES: float = 40.0
-const MAX_CAMERA_SWING_DOWN_DEGREES: float = 20.0
-const CAMERA_SWINGBACK_FACTOR: float = 250.0
-const MAX_ASCENT: float = 1000.0
 const THRUST_UP_FORCE: float = 25.0
+const MAX_ASCENT: float = 1000.0
 const LINEAR_DAMPING: float = 3.0
+
+const ROTATION_DIFF = 0.05
+const CAMERA_SWING_FACTOR = 5.0
+const MAX_CAMERA_SWING_UP_DEGREES = 40.0
+const MAX_CAMERA_SWING_DOWN_DEGREES = 20.0
+const CAMERA_SWINGBACK_FACTOR = 250.0
 
 enum WeaponSlot { PRIMARY, ROCKET }
 
@@ -32,6 +34,7 @@ var timeSinceLastHit: float = 0.0
 var isDestroyed: bool = false
 var activeWeapon: WeaponSlot = WeaponSlot.PRIMARY
 
+var speed := 1.0
 var body_rotation: float
 var currentSurfaceNormal: Vector3 = Vector3.UP
 var mouse_motion := Vector2.ZERO
@@ -80,6 +83,10 @@ var primaryWeaponBox: PanelContainer
 var rocketWeaponBox: PanelContainer
 var activeSlotStyle: StyleBoxFlat
 var inactiveSlotStyle: StyleBoxFlat
+
+var offscreenArrowContainer: Control
+var offscreenArrowTexture: ImageTexture
+var droneArrows: Dictionary = {}
 
 func _ready() -> void:
 	gravity_scale = 1.5
@@ -144,6 +151,7 @@ func setupHud() -> void:
 	vbox.add_child(healthBar)
 	
 	setupWeaponHud()
+	setupOffscreenIndicators()
 	
 	gameOverLabel = Label.new()
 	gameOverLabel.text = "SCHIFF ZERSTÖRT\nNeustart..."
@@ -185,6 +193,91 @@ func setupWeaponHud() -> void:
 	
 	rocketWeaponBox = createWeaponSlotBox("RAKETE", createRocketWeaponIcon())
 	weaponContainer.add_child(rocketWeaponBox)
+
+func setupOffscreenIndicators() -> void:
+	offscreenArrowContainer = Control.new()
+	offscreenArrowContainer.name = "OffscreenArrows"
+	offscreenArrowContainer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	offscreenArrowContainer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hudLayer.add_child(offscreenArrowContainer)
+	offscreenArrowTexture = createOffscreenArrowIcon()
+
+func createOffscreenArrowIcon() -> ImageTexture:
+	var size: int = 36
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	
+	var fillCol := Color(1.0, 0.12, 0.08, 0.95)
+	var borderCol := Color(1.0, 0.65, 0.55, 1.0)
+	
+	for x in range(6, size - 4):
+		var progress: float = float(x - 6) / float(size - 11)
+		var halfHeight: int = int((1.0 - progress) * (size * 0.42))
+		var centerY: int = size / 2
+		for y in range(centerY - halfHeight, centerY + halfHeight + 1):
+			if x <= 8 or y <= centerY - halfHeight + 1 or y >= centerY + halfHeight - 1:
+				img.set_pixel(x, y, borderCol)
+			else:
+				img.set_pixel(x, y, fillCol)
+	
+	return ImageTexture.create_from_image(img)
+
+func updateOffscreenArrows() -> void:
+	if shipCamera == null or offscreenArrowContainer == null:
+		return
+	
+	var viewportSize: Vector2 = get_viewport().get_visible_rect().size
+	var screenCenter: Vector2 = viewportSize * 0.5
+	var margin: float = 48.0
+	var maxBounds: Vector2 = screenCenter - Vector2(margin, margin)
+	
+	var activeDrones := get_tree().get_nodes_in_group("drones")
+	var validIds: Array = []
+	
+	for node in activeDrones:
+		var drone := node as Node3D
+		if not is_instance_valid(drone) or drone.get("isExploding") == true:
+			continue
+		
+		var id: int = drone.get_instance_id()
+		validIds.append(id)
+		
+		if shipCamera.is_position_in_frustum(drone.global_position):
+			if droneArrows.has(id):
+				droneArrows[id].visible = false
+			continue
+		
+		var arrow: TextureRect
+		if droneArrows.has(id):
+			arrow = droneArrows[id]
+		else:
+			arrow = TextureRect.new()
+			arrow.texture = offscreenArrowTexture
+			arrow.size = Vector2(36, 36)
+			arrow.pivot_offset = Vector2(18, 18)
+			offscreenArrowContainer.add_child(arrow)
+			droneArrows[id] = arrow
+		
+		arrow.visible = true
+		
+		var localPos: Vector3 = shipCamera.global_transform.affine_inverse() * drone.global_position
+		var dir2D := Vector2(localPos.x, -localPos.y)
+		if dir2D.length_squared() < 0.0001:
+			dir2D = Vector2.DOWN
+		dir2D = dir2D.normalized()
+		
+		var scaleX: float = maxBounds.x / maxf(absf(dir2D.x), 0.001)
+		var scaleY: float = maxBounds.y / maxf(absf(dir2D.y), 0.001)
+		var edgeScale: float = minf(scaleX, scaleY)
+		
+		var screenPos: Vector2 = screenCenter + dir2D * edgeScale
+		arrow.position = screenPos - arrow.pivot_offset
+		arrow.rotation = dir2D.angle()
+	
+	for id in droneArrows.keys():
+		if not validIds.has(id):
+			droneArrows[id].queue_free()
+			droneArrows.erase(id)
 
 func createWeaponSlotBox(titleText: String, iconTexture: Texture2D) -> PanelContainer:
 	var box := PanelContainer.new()
@@ -287,6 +380,7 @@ func _process(delta: float) -> void:
 		return
 	fireBoosters()
 	updateShieldRegen(delta)
+	updateOffscreenArrows()
 
 func updateShieldRegen(delta: float) -> void:
 	timeSinceLastHit += delta
@@ -335,6 +429,9 @@ func handleShipDestroyed() -> void:
 	swingRight = false
 	boostUp = false
 	fireBoosters()
+	
+	if offscreenArrowContainer:
+		offscreenArrowContainer.visible = false
 	
 	$Body.visible = false
 	$WeaponHolder/Weapon1.visible = false
@@ -414,7 +511,6 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		return
 	
 	var step: float = state.step
-	
 	updateSurfaceAlignment(state, step)
 	
 	var localInput := Vector3.ZERO
