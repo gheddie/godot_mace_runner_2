@@ -28,11 +28,27 @@ enum WeaponSlot { PRIMARY, ROCKET }
 @export var surfaceAlignSpeed: float = 8.0
 @export var maxSlopeAngleDegrees: float = 50.0
 
+@export_group("Raketen-Waffe")
+@export var rocketCooldown: float = 1.6
+@export var rocketDamage: float = 100.0
+@export var rocketSpeed: float = 14.0
+@export var rocketTurnSpeed: float = 10.0
+@export var rocketMaxRange: float = 35.0
+@export var rocketLockAngleDegrees: float = 45.0
+@export var rocketHomingDelay: float = 0.25
+@export var rocketMinGroundClearance: float = 0.35
+
 var currentHealth: float
 var currentShield: float
 var timeSinceLastHit: float = 0.0
 var isDestroyed: bool = false
 var activeWeapon: WeaponSlot = WeaponSlot.PRIMARY
+
+var rocketCooldownTimer: float = 0.0
+var lockedTarget: Node3D = null
+var lockReticle: TextureRect = null
+var rocketCooldownBar: ProgressBar = null
+var isRocketPathBlocked: bool = false
 
 var speed := 1.0
 var body_rotation: float
@@ -83,6 +99,7 @@ var primaryWeaponBox: PanelContainer
 var rocketWeaponBox: PanelContainer
 var activeSlotStyle: StyleBoxFlat
 var inactiveSlotStyle: StyleBoxFlat
+var blockedSlotStyle: StyleBoxFlat
 
 var offscreenArrowContainer: Control
 var offscreenArrowTexture: ImageTexture
@@ -152,6 +169,7 @@ func setupHud() -> void:
 	
 	setupWeaponHud()
 	setupOffscreenIndicators()
+	setupLockOnReticle()
 	
 	gameOverLabel = Label.new()
 	gameOverLabel.text = "SCHIFF ZERSTÖRT\nNeustart..."
@@ -180,6 +198,13 @@ func setupWeaponHud() -> void:
 	inactiveSlotStyle.set_corner_radius_all(6)
 	inactiveSlotStyle.set_content_margin_all(10)
 	
+	blockedSlotStyle = StyleBoxFlat.new()
+	blockedSlotStyle.bg_color = Color(0.35, 0.05, 0.05, 0.55)
+	blockedSlotStyle.border_color = Color(0.95, 0.15, 0.1, 0.8)
+	blockedSlotStyle.set_border_width_all(1)
+	blockedSlotStyle.set_corner_radius_all(6)
+	blockedSlotStyle.set_content_margin_all(10)
+	
 	var weaponContainer := HBoxContainer.new()
 	weaponContainer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	weaponContainer.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -193,6 +218,48 @@ func setupWeaponHud() -> void:
 	
 	rocketWeaponBox = createWeaponSlotBox("RAKETE", createRocketWeaponIcon())
 	weaponContainer.add_child(rocketWeaponBox)
+	
+	rocketCooldownBar = ProgressBar.new()
+	rocketCooldownBar.max_value = 1.0
+	rocketCooldownBar.value = 1.0
+	rocketCooldownBar.show_percentage = false
+	rocketCooldownBar.custom_minimum_size = Vector2(56, 5)
+	var cdBg := StyleBoxFlat.new()
+	cdBg.bg_color = Color(0.15, 0.15, 0.2, 0.9)
+	cdBg.set_corner_radius_all(2)
+	rocketCooldownBar.add_theme_stylebox_override("background", cdBg)
+	var cdFill := StyleBoxFlat.new()
+	cdFill.bg_color = Color(1.0, 0.65, 0.1, 1.0)
+	cdFill.set_corner_radius_all(2)
+	rocketCooldownBar.add_theme_stylebox_override("fill", cdFill)
+	rocketWeaponBox.get_child(0).add_child(rocketCooldownBar)
+
+func setupLockOnReticle() -> void:
+	var size: int = 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(1.0, 0.35, 0.05, 0.95)
+	var cornerLen: int = 16
+	
+	for i in range(4, 4 + cornerLen):
+		for t in range(4, 7):
+			img.set_pixel(i, t, col)
+			img.set_pixel(t, i, col)
+			img.set_pixel(size - 1 - i, t, col)
+			img.set_pixel(size - 1 - t, i, col)
+			img.set_pixel(i, size - 1 - t, col)
+			img.set_pixel(t, size - 1 - i, col)
+			img.set_pixel(size - 1 - i, size - 1 - t, col)
+			img.set_pixel(size - 1 - t, size - 1 - i, col)
+	
+	lockReticle = TextureRect.new()
+	lockReticle.name = "RocketLockReticle"
+	lockReticle.texture = ImageTexture.create_from_image(img)
+	lockReticle.size = Vector2(size, size)
+	lockReticle.pivot_offset = Vector2(size * 0.5, size * 0.5)
+	lockReticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lockReticle.visible = false
+	hudLayer.add_child(lockReticle)
 
 func setupOffscreenIndicators() -> void:
 	offscreenArrowContainer = Control.new()
@@ -281,7 +348,7 @@ func updateOffscreenArrows() -> void:
 
 func createWeaponSlotBox(titleText: String, iconTexture: Texture2D) -> PanelContainer:
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(76, 76)
+	box.custom_minimum_size = Vector2(76, 84)
 	box.add_theme_stylebox_override("panel", inactiveSlotStyle)
 	
 	var vbox := VBoxContainer.new()
@@ -346,15 +413,26 @@ func updateWeaponHud() -> void:
 		return
 	if activeWeapon == WeaponSlot.PRIMARY:
 		primaryWeaponBox.add_theme_stylebox_override("panel", activeSlotStyle)
-		rocketWeaponBox.add_theme_stylebox_override("panel", inactiveSlotStyle)
+		if isRocketPathBlocked:
+			rocketWeaponBox.add_theme_stylebox_override("panel", blockedSlotStyle)
+			rocketWeaponBox.modulate = Color(1.0, 0.6, 0.6, 0.65)
+		else:
+			rocketWeaponBox.add_theme_stylebox_override("panel", inactiveSlotStyle)
+			rocketWeaponBox.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	else:
 		primaryWeaponBox.add_theme_stylebox_override("panel", inactiveSlotStyle)
 		rocketWeaponBox.add_theme_stylebox_override("panel", activeSlotStyle)
+		rocketWeaponBox.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	if crossHair:
 		crossHair.set_mode(activeWeapon)
 
 func switchWeapon() -> void:
-	activeWeapon = WeaponSlot.ROCKET if activeWeapon == WeaponSlot.PRIMARY else WeaponSlot.PRIMARY
+	if activeWeapon == WeaponSlot.PRIMARY:
+		if willRocketHitGround():
+			return
+		activeWeapon = WeaponSlot.ROCKET
+	else:
+		activeWeapon = WeaponSlot.PRIMARY
 	updateWeaponHud()
 
 func createStyledBar(fillColor: Color, maxVal: float) -> ProgressBar:
@@ -381,6 +459,118 @@ func _process(delta: float) -> void:
 	fireBoosters()
 	updateShieldRegen(delta)
 	updateOffscreenArrows()
+	updateRocketSystem(delta)
+
+func willRocketHitGround() -> bool:
+	if shipCamera == null or get_world_3d() == null:
+		return false
+	
+	var origin: Vector3 = getRocketAimOrigin()
+	var launchDir: Vector3 = getRocketAimDirection(origin)
+	var spawnPos: Vector3 = origin + launchDir * 0.55
+	launchDir = getRocketAimDirection(spawnPos)
+	
+	var targetRef: Node3D = lockedTarget
+	if not is_instance_valid(targetRef):
+		targetRef = findClosestVisibleDrone()
+	
+	var spaceState := get_world_3d().direct_space_state
+	var excludeList: Array[RID] = [get_rid()]
+	
+	var startFloorQuery := PhysicsRayQueryParameters3D.create(spawnPos + Vector3.UP * 0.2, spawnPos - Vector3.UP * rocketMinGroundClearance)
+	startFloorQuery.exclude = excludeList
+	startFloorQuery.collision_mask = 1
+	if spaceState.intersect_ray(startFloorQuery):
+		return true
+	
+	var simPos: Vector3 = spawnPos
+	var simVel: Vector3 = launchDir * (rocketSpeed * 0.75)
+	var dt: float = 0.03
+	var simDuration: float = rocketHomingDelay + 0.45
+	var elapsed: float = 0.0
+	
+	while elapsed < simDuration:
+		elapsed += dt
+		if elapsed >= rocketHomingDelay and is_instance_valid(targetRef) and targetRef.get("isExploding") != true:
+			var toTarget: Vector3 = targetRef.global_position - simPos
+			if toTarget.length() <= 0.75:
+				return false
+			var desiredDir: Vector3 = toTarget.normalized()
+			var newDir: Vector3 = simVel.normalized().slerp(desiredDir, clampf(rocketTurnSpeed * dt, 0.0, 1.0)).normalized()
+			simVel = newDir * rocketSpeed
+		
+		var nextPos: Vector3 = simPos + simVel * dt
+		
+		var pathQuery := PhysicsRayQueryParameters3D.create(simPos, nextPos)
+		pathQuery.exclude = excludeList
+		pathQuery.collision_mask = 1
+		var hit := spaceState.intersect_ray(pathQuery)
+		if hit:
+			if hit["normal"].dot(Vector3.UP) > 0.55:
+				return true
+			return false
+		
+		var clearanceQuery := PhysicsRayQueryParameters3D.create(nextPos, nextPos - Vector3.UP * rocketMinGroundClearance)
+		clearanceQuery.exclude = excludeList
+		clearanceQuery.collision_mask = 1
+		if spaceState.intersect_ray(clearanceQuery):
+			return true
+		
+		simPos = nextPos
+	
+	return false
+
+func updateRocketSystem(delta: float) -> void:
+	if rocketCooldownTimer > 0.0:
+		rocketCooldownTimer = maxf(rocketCooldownTimer - delta, 0.0)
+	if rocketCooldownBar:
+		rocketCooldownBar.value = 1.0 - (rocketCooldownTimer / maxf(rocketCooldown, 0.01))
+	
+	var blockedNow: bool = willRocketHitGround()
+	if blockedNow != isRocketPathBlocked:
+		isRocketPathBlocked = blockedNow
+		if isRocketPathBlocked and activeWeapon == WeaponSlot.ROCKET:
+			activeWeapon = WeaponSlot.PRIMARY
+		updateWeaponHud()
+	
+	if activeWeapon != WeaponSlot.ROCKET or shipCamera == null:
+		lockedTarget = null
+		if lockReticle:
+			lockReticle.visible = false
+		return
+	
+	var camPos: Vector3 = shipCamera.global_position
+	var camForward: Vector3 = -shipCamera.global_transform.basis.z
+	var bestTarget: Node3D = null
+	var bestAngle: float = deg_to_rad(rocketLockAngleDegrees)
+	
+	for node in get_tree().get_nodes_in_group("drones"):
+		var drone := node as Node3D
+		if not is_instance_valid(drone) or drone.get("isExploding") == true:
+			continue
+		if not shipCamera.is_position_in_frustum(drone.global_position):
+			continue
+		
+		var toDrone: Vector3 = drone.global_position - camPos
+		var dist: float = toDrone.length()
+		if dist > rocketMaxRange or dist < 0.2:
+			continue
+		
+		var angle: float = camForward.angle_to(toDrone.normalized())
+		if angle < bestAngle:
+			bestAngle = angle
+			bestTarget = drone
+	
+	lockedTarget = bestTarget
+	
+	if lockReticle:
+		if is_instance_valid(lockedTarget):
+			lockReticle.visible = true
+			var screenPos: Vector2 = shipCamera.unproject_position(lockedTarget.global_position)
+			lockReticle.position = screenPos - lockReticle.pivot_offset
+			lockReticle.rotation += delta * 2.5
+		else:
+			lockReticle.visible = false
 
 func updateShieldRegen(delta: float) -> void:
 	timeSinceLastHit += delta
@@ -432,6 +622,8 @@ func handleShipDestroyed() -> void:
 	
 	if offscreenArrowContainer:
 		offscreenArrowContainer.visible = false
+	if lockReticle:
+		lockReticle.visible = false
 	
 	$Body.visible = false
 	$WeaponHolder/Weapon1.visible = false
@@ -576,7 +768,220 @@ func shoot() -> void:
 		if crossHair:
 			crossHair.trigger_fire()
 	else:
-		pass
+		fireRocket()
+
+func getRocketAimOrigin() -> Vector3:
+	if is_instance_valid(weapon1) and is_instance_valid(weapon2):
+		return (weapon1.global_position + weapon2.global_position) * 0.5
+	if is_instance_valid(weaponHolder):
+		return weaponHolder.global_position
+	return shipCamera.global_position
+
+func getRocketAimDirection(spawnPos: Vector3) -> Vector3:
+	if shipCamera == null:
+		return -global_transform.basis.x
+	
+	var screenCenter: Vector2 = get_viewport().get_visible_rect().size * 0.5
+	var rayOrigin: Vector3 = shipCamera.project_ray_origin(screenCenter)
+	var rayDir: Vector3 = shipCamera.project_ray_normal(screenCenter)
+	var aimPoint: Vector3 = rayOrigin + rayDir * rocketMaxRange
+	
+	var spaceState := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(rayOrigin, aimPoint)
+	query.exclude = [get_rid()]
+	query.collision_mask = 5
+	var hit := spaceState.intersect_ray(query)
+	if hit:
+		aimPoint = hit["position"]
+	
+	var dir: Vector3 = aimPoint - spawnPos
+	if dir.length_squared() < 0.0001:
+		return rayDir.normalized()
+	return dir.normalized()
+
+func fireRocket() -> void:
+	if rocketCooldownTimer > 0.0 or shipCamera == null:
+		return
+	if isRocketPathBlocked or willRocketHitGround():
+		return
+	
+	rocketCooldownTimer = rocketCooldown
+	if crossHair:
+		crossHair.trigger_fire()
+	
+	var rocket := Node3D.new()
+	rocket.name = "HomingRocket"
+	
+	var bodyMesh := MeshInstance3D.new()
+	var bodyCyl := CylinderMesh.new()
+	bodyCyl.top_radius = 0.06
+	bodyCyl.bottom_radius = 0.06
+	bodyCyl.height = 0.55
+	var bodyMat := StandardMaterial3D.new()
+	bodyMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bodyMat.albedo_color = Color(0.95, 0.95, 1.0)
+	bodyMat.emission_enabled = true
+	bodyMat.emission = Color(1.0, 0.5, 0.1)
+	bodyMat.emission_energy_multiplier = 3.5
+	bodyCyl.material = bodyMat
+	bodyMesh.mesh = bodyCyl
+	bodyMesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	rocket.add_child(bodyMesh)
+	
+	var tipMesh := MeshInstance3D.new()
+	var tipCone := CylinderMesh.new()
+	tipCone.top_radius = 0.005
+	tipCone.bottom_radius = 0.065
+	tipCone.height = 0.2
+	var tipMat := StandardMaterial3D.new()
+	tipMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tipMat.albedo_color = Color(1.0, 0.2, 0.05)
+	tipMat.emission_enabled = true
+	tipMat.emission = Color(1.0, 0.25, 0.05)
+	tipMat.emission_energy_multiplier = 6.0
+	tipCone.material = tipMat
+	tipMesh.mesh = tipCone
+	tipMesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	tipMesh.position = Vector3(0.0, 0.0, -0.37)
+	rocket.add_child(tipMesh)
+	
+	var exhaustParticles := CPUParticles3D.new()
+	exhaustParticles.amount = 32
+	exhaustParticles.lifetime = 0.35
+	exhaustParticles.local_coords = false
+	exhaustParticles.direction = Vector3(0.0, 0.0, 1.0)
+	exhaustParticles.spread = 18.0
+	exhaustParticles.gravity = Vector3.ZERO
+	exhaustParticles.initial_velocity_min = 1.5
+	exhaustParticles.initial_velocity_max = 3.5
+	var pMat := StandardMaterial3D.new()
+	pMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pMat.emission_enabled = true
+	pMat.emission = Color(1.0, 0.55, 0.1)
+	pMat.emission_energy_multiplier = 6.0
+	var pSphere := SphereMesh.new()
+	pSphere.radius = 0.045
+	pSphere.height = 0.09
+	pSphere.material = pMat
+	exhaustParticles.mesh = pSphere
+	exhaustParticles.position = Vector3(0.0, 0.0, 0.3)
+	rocket.add_child(exhaustParticles)
+	
+	var thrusterLight := OmniLight3D.new()
+	thrusterLight.light_color = Color(1.0, 0.55, 0.1)
+	thrusterLight.light_energy = 5.0
+	thrusterLight.omni_range = 5.0
+	thrusterLight.light_volumetric_fog_energy = 1.8
+	rocket.add_child(thrusterLight)
+	
+	var launchDir: Vector3 = getRocketAimDirection(getRocketAimOrigin())
+	var spawnPos: Vector3 = getRocketAimOrigin() + launchDir * 0.55
+	launchDir = getRocketAimDirection(spawnPos)
+	
+	var targetRef: Node3D = lockedTarget
+	if not is_instance_valid(targetRef):
+		targetRef = findClosestVisibleDrone()
+	
+	get_tree().get_current_scene().add_child(rocket)
+	rocket.global_position = spawnPos
+	rocket.look_at(spawnPos + launchDir, Vector3.UP)
+	
+	var state := {"vel": launchDir * (rocketSpeed * 0.75), "life": 4.0, "elapsed": 0.0, "exploded": false}
+	var shipRid: RID = get_rid()
+	
+	var explodeFn := func(hitPos: Vector3) -> void:
+		if state["exploded"]:
+			return
+		state["exploded"] = true
+		
+		var boom := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = 0.45
+		s.height = 0.9
+		var bMat := StandardMaterial3D.new()
+		bMat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bMat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bMat.albedo_color = Color(1.0, 0.55, 0.1, 0.95)
+		bMat.emission_enabled = true
+		bMat.emission = Color(1.0, 0.4, 0.05)
+		bMat.emission_energy_multiplier = 8.0
+		s.material = bMat
+		boom.mesh = s
+		get_tree().get_current_scene().add_child(boom)
+		boom.global_position = hitPos
+		
+		var tw := boom.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(boom, "scale", Vector3(3.8, 3.8, 3.8), 0.32)
+		tw.tween_property(bMat, "albedo_color:a", 0.0, 0.32)
+		tw.chain().tween_callback(boom.queue_free)
+		rocket.queue_free()
+	
+	var tree := get_tree()
+	var onFrame := Callable()
+	onFrame = func() -> void:
+		if not is_instance_valid(rocket) or state["exploded"]:
+			if tree.process_frame.is_connected(onFrame):
+				tree.process_frame.disconnect(onFrame)
+			return
+		
+		var dt: float = get_process_delta_time()
+		state["life"] -= dt
+		state["elapsed"] += dt
+		if state["life"] <= 0.0:
+			explodeFn.call(rocket.global_position)
+			return
+		
+		var currentVel: Vector3 = state["vel"]
+		if state["elapsed"] >= rocketHomingDelay and is_instance_valid(targetRef) and targetRef.get("isExploding") != true:
+			var toTarget: Vector3 = targetRef.global_position - rocket.global_position
+			if toTarget.length() <= 0.75:
+				if targetRef.has_method("takeDamage"):
+					targetRef.takeDamage(rocketDamage)
+				explodeFn.call(targetRef.global_position)
+				return
+			var desiredDir: Vector3 = toTarget.normalized()
+			var newDir: Vector3 = currentVel.normalized().slerp(desiredDir, clampf(rocketTurnSpeed * dt, 0.0, 1.0)).normalized()
+			currentVel = newDir * rocketSpeed
+			state["vel"] = currentVel
+		
+		var nextPos: Vector3 = rocket.global_position + currentVel * dt
+		var spaceState := get_world_3d().direct_space_state
+		var query := PhysicsRayQueryParameters3D.create(rocket.global_position, nextPos)
+		query.exclude = [shipRid]
+		query.collision_mask = 5
+		var hit := spaceState.intersect_ray(query)
+		
+		if hit:
+			var collider: Object = hit["collider"]
+			if collider and collider.has_method("takeDamage"):
+				collider.takeDamage(rocketDamage)
+			explodeFn.call(hit["position"])
+			return
+		
+		rocket.global_position = nextPos
+		if currentVel.length_squared() > 0.001:
+			rocket.look_at(rocket.global_position + currentVel, Vector3.UP)
+	
+	tree.process_frame.connect(onFrame)
+
+func findClosestVisibleDrone() -> Node3D:
+	if shipCamera == null:
+		return null
+	var camPos: Vector3 = shipCamera.global_position
+	var bestDrone: Node3D = null
+	var bestDist: float = rocketMaxRange
+	for node in get_tree().get_nodes_in_group("drones"):
+		var drone := node as Node3D
+		if not is_instance_valid(drone) or drone.get("isExploding") == true:
+			continue
+		if not shipCamera.is_position_in_frustum(drone.global_position):
+			continue
+		var dist: float = camPos.distance_to(drone.global_position)
+		if dist < bestDist:
+			bestDist = dist
+			bestDrone = drone
+	return bestDrone
 
 func _input(event: InputEvent) -> void:
 	if isDestroyed:
